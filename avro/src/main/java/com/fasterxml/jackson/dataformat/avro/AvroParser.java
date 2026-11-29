@@ -33,7 +33,36 @@ public abstract class AvroParser extends ParserBase
          *
          * @since 2.7
          */
-        AVRO_BUFFERING(true)
+        AVRO_BUFFERING(true),
+
+        /**
+         * Feature that determines whether type ids from Avro schema (name of
+         * a record, enum or fixed type; or {@code java-class} property and such)
+         * are only used for finding the Java class to bind to if class is one
+         * explicitly allowed, when binding "untyped" values (declared type of
+         * {@code java.lang.Object}).
+         *<p>
+         * When enabled, type id is only used if it refers to a subtype that has been
+         * registered (with {@code ObjectMapper.registerSubtypes()} or
+         * {@link org.apache.avro.reflect.Union} annotation), or to one of basic
+         * JDK types (primitive wrappers, {@code String}, {@code BigInteger},
+         * {@code BigDecimal}, {@code UUID}, {@code java.util} {@code Collection}
+         * and {@code Map} types): other values are bound as "natural" types
+         * ({@code Map}, {@code List}, {@code String} etc), same as if no class with
+         * the name existed. This prevents schema from being used for instantiating
+         * arbitrary classes, important if schema may come from an untrusted source.
+         *<p>
+         * When disabled, any class that type id refers to is used (behavior
+         * before 2.24): this is only safe if schemas used for reading are trusted.
+         *<p>
+         * Feature has no effect on values with declared type other than
+         * {@code java.lang.Object}.
+         *<p>
+         * Enabled by default.
+         *
+         * @since 2.24
+         */
+        REQUIRE_REGISTERED_SUBTYPES_FOR_UNTYPED(true)
         ;
 
         final boolean _defaultState;
