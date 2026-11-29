@@ -480,6 +480,8 @@ Burak KALAYCI (@kalayciburak)
  (2.21.7)
 
 PJ Fanning (@pjfanning)
+* Contributed #916: (avro) Add `AvroParser.Feature.REQUIRE_REGISTERED_SUBTYPES_FOR_UNTYPED`
+ (2.24.0)
 
 * Contributed #776: (protobuf) `ProtobufGenerator.writeString(char[],int,int)`
   writes enum values twice
