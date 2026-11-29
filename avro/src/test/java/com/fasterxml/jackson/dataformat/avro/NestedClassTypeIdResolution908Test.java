@@ -170,4 +170,12 @@ public class NestedClassTypeIdResolution908Test extends AvroTestBase
         impl.b = b;
         return impl;
     }
+
+    // Tests rely on type ids of unregistered classes being used for "untyped" values
+    @Override
+    protected AvroMapper newMapper() {
+        return AvroMapper.builder()
+                .disable(AvroParser.Feature.REQUIRE_REGISTERED_SUBTYPES_FOR_UNTYPED)
+                .build();
+    }
 }

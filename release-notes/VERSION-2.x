@@ -23,6 +23,12 @@ Active maintainers:
   for nested classes, not `package.Outer$Inner`); probing now done by
   `AvroParser.getTypeId()`, using context ClassLoader first.
   Also: `AvroParser.getSchema()` now returns schema set, instead of `null`)
+#916: (avro) Add `AvroParser.Feature.REQUIRE_REGISTERED_SUBTYPES_FOR_UNTYPED` (enabled
+  by default) to only use type ids from schema for registered subtypes and basic
+  JDK types when binding "untyped" (`java.lang.Object`) values
+  (NOTE: values of other classes named by schema are now bound as `Map`, `String`
+  etc; disable the feature for earlier behavior)
+ (contributed by @pjfanning)
 
 2.23.1 (not yet released)
 

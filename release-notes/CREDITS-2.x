@@ -502,6 +502,8 @@ PJ Fanning (@pjfanning)
  (2.23.0)
 * Fixed #869: (smile) Wrong cached property name returned for names containing 0xFF bytes
  (2.23.0)
+* Contributed #916: (avro) Add `AvroParser.Feature.REQUIRE_REGISTERED_SUBTYPES_FOR_UNTYPED`
+ (2.24.0)
 
 DongNyoung Lee (@Dongnyoung)
 
