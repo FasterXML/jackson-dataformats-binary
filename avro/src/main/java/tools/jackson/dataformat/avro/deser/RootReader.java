@@ -13,6 +13,7 @@ public class RootReader extends AvroReadContext
 {
     private final AvroParserImpl _parser;
     private final AvroStructureReader _valueReader;
+
     /**
      * Fingerprint of the writer schema, if each root-level value is expected to
      * have Avro "Single Object Encoding" header; {@code null} if not.
@@ -21,15 +22,22 @@ public class RootReader extends AvroReadContext
      */
     private final Long _singleObjectFingerprint;
 
+    /**
+     * @deprecated Since 3.4 use {@link #RootReader(AvroParserImpl, AvroStructureReader, Long)}
+     */
+    @Deprecated // since 3.4
     public RootReader(AvroParserImpl parser,
             AvroStructureReader valueReader) {
         this(parser, valueReader, null);
     }
 
     /**
+     * @param singleObjectFingerprint Fingerprint of the writer schema, if each root-level
+     *    value is expected to have Avro "Single Object Encoding" header; {@code null} if not
+     *
      * @since 3.4
      */
-    RootReader(AvroParserImpl parser,
+    public RootReader(AvroParserImpl parser,
             AvroStructureReader valueReader, Long singleObjectFingerprint) {
         super(null, null);
         _type = TYPE_ROOT;
