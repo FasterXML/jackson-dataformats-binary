@@ -139,12 +139,12 @@ Dhanraj E (@Dhanu-dynamic)
 
 @birTiwana
 
-* Reported #343: (avro) Add `AvroReadFeature.READ_SINGLE_OBJECT_ENCODING` to decode Avro
-  "Single Object Encoding"
+* Reported #343: (avro) Support Avro "single-object encoding" decoding with
+  `AvroReadFeature.READ_SINGLE_OBJECT_ENCODING`
  (3.4.0)
 
 Vineet Singh (@Vineet829)
 
-* Contributed #343: (avro) Add `AvroReadFeature.READ_SINGLE_OBJECT_ENCODING` to decode Avro
-  "Single Object Encoding"
+* Contributed #343: (avro) Support Avro "single-object encoding" decoding with
+  `AvroReadFeature.READ_SINGLE_OBJECT_ENCODING`
  (3.4.0)

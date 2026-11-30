@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +16,6 @@ import org.apache.avro.generic.GenericDatumWriter;
 import org.apache.avro.generic.GenericRecord;
 import org.apache.avro.generic.GenericRecordBuilder;
 import org.apache.avro.io.BinaryEncoder;
-import org.apache.avro.io.DatumWriter;
 import org.apache.avro.io.EncoderFactory;
 import org.apache.avro.message.BinaryMessageEncoder;
 import org.junit.jupiter.api.Test;
@@ -37,184 +37,115 @@ import static org.junit.jupiter.api.Assertions.*;
 // [dataformats-binary#343]: reading Avro "Single Object Encoding"
 public class SingleObjectEncoding343Test extends AvroTestBase
 {
-    private final static String SCHEMA_JSON = "{"
-        + "\"type\": \"record\","
-        + "\"name\": \"SampleRecord\","
-        + "\"fields\": ["
-        + "  {\"name\": \"name\", \"type\": \"string\"}"
-        + "]}";
+    private final static Schema SCHEMA = schema(
+            "{'type':'record','name':'SampleRecord','fields':[{'name':'name','type':'string'}]}");
 
-    private final static String OTHER_SCHEMA_JSON = "{"
-        + "\"type\": \"record\","
-        + "\"name\": \"OtherRecord\","
-        + "\"fields\": ["
-        + "  {\"name\": \"name\", \"type\": \"string\"}"
-        + "]}";
+    private final static String INVALID_HEADER = "Invalid Avro Single Object Encoding header";
 
-    private final Schema APACHE_SCHEMA = new Schema.Parser().parse(SCHEMA_JSON);
-
-    private final AvroSchema JACKSON_SCHEMA = new AvroSchema(APACHE_SCHEMA);
-
-    private final AvroMapper[] MAPPERS = new AvroMapper[] {
-            newMapper(),
-            newApacheMapper(),
-            new AvroMapper(AvroFactory.builderWithApacheDecoder()
-                    .disable(AvroReadFeature.AVRO_BUFFERING).build())
-    };
+    private final AvroMapper[] MAPPERS = Arrays.stream(builders())
+            .map(b -> new AvroMapper(b.build()))
+            .toArray(AvroMapper[]::new);
 
     @Test
     public void testReadSingleObjectEncoding() throws Exception
     {
-        // Encode using Apache Avro's Single Object Encoding (BinaryMessageEncoder),
-        // which is what SpecificRecord.toByteBuffer() uses in Apache Avro 1.8+.
-        byte[] bytes = encodeSingleObject(APACHE_SCHEMA, "apm");
-        assertEquals((byte) 0xC3, bytes[0], "First magic byte should be 0xC3");
-        assertEquals((byte) 0x01, bytes[1], "Second magic byte should be 0x01");
+        // Single Object Encoding is what `SpecificRecord.toByteBuffer()` uses (Avro 1.8+)
+        byte[] bytes = encodeSingleObject(SCHEMA, record("apm"));
+        assertEquals((byte) 0xC3, bytes[0]);
+        assertEquals((byte) 0x01, bytes[1]);
 
         for (AvroMapper mapper : MAPPERS) {
-            JsonNode result = singleObjectReader(mapper).readTree(bytes);
-            assertNotNull(result);
-            assertEquals("apm", result.get("name").asString());
+            ObjectReader r = singleObjectReader(mapper, SCHEMA);
+            assertEquals("apm", r.readTree(bytes).get("name").asString());
+            assertEquals("apm", r.readTree(new ByteArrayInputStream(bytes)).get("name").asString());
         }
     }
 
     @Test
     public void testReadSequenceOfSingleObjectValues() throws Exception
     {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        out.write(encodeSingleObject(APACHE_SCHEMA, "a"));
-        out.write(encodeSingleObject(APACHE_SCHEMA, "bc"));
-        byte[] bytes = out.toByteArray();
+        byte[] bytes = concat(encodeSingleObject(SCHEMA, record("a")),
+                encodeSingleObject(SCHEMA, record("bc")));
 
         for (AvroMapper mapper : MAPPERS) {
-            try (MappingIterator<JsonNode> it = singleObjectReader(mapper)
-                    .forType(JsonNode.class).readValues(bytes)) {
-                List<JsonNode> values = it.readAll();
-                assertEquals(2, values.size());
-                assertEquals("a", values.get(0).get("name").asString());
-                assertEquals("bc", values.get(1).get("name").asString());
-            }
-            try (MappingIterator<JsonNode> it = singleObjectReader(mapper)
-                    .forType(JsonNode.class).readValues(new ThrottledInputStream(bytes, 3))) {
-                List<JsonNode> values = it.readAll();
-                assertEquals(2, values.size());
-                assertEquals("a", values.get(0).get("name").asString());
-                assertEquals("bc", values.get(1).get("name").asString());
-            }
-        }
-    }
-
-    @Test
-    public void testReadSingleObjectEncodingFromStream() throws Exception
-    {
-        byte[] bytes = encodeSingleObject(APACHE_SCHEMA, "apm");
-
-        for (AvroMapper mapper : MAPPERS) {
-            JsonNode result = singleObjectReader(mapper)
-                    .readTree(new ByteArrayInputStream(bytes));
-            assertEquals("apm", result.get("name").asString());
+            ObjectReader r = singleObjectReader(mapper, SCHEMA).forType(JsonNode.class);
+            assertNames(r.readValues(bytes), "a", "bc");
+            assertNames(r.readValues(new ThrottledInputStream(bytes, 3)), "a", "bc");
         }
     }
 
     @Test
     public void testReadWithReaderSchema() throws Exception
     {
-        Schema readerSchema = new Schema.Parser().parse("{"
-                + "\"type\": \"record\","
-                + "\"name\": \"SampleRecord\","
-                + "\"fields\": ["
-                + "  {\"name\": \"name\", \"type\": \"string\"},"
-                + "  {\"name\": \"count\", \"type\": \"int\", \"default\": 7}"
-                + "]}");
-        AvroSchema resolving = JACKSON_SCHEMA.withReaderSchema(new AvroSchema(readerSchema));
-        byte[] bytes = encodeSingleObject(APACHE_SCHEMA, "apm");
+        Schema readerSchema = schema("{'type':'record','name':'SampleRecord','fields':["
+                + "{'name':'name','type':'string'},"
+                + "{'name':'count','type':'int','default':7}]}");
+        AvroSchema resolving = new AvroSchema(SCHEMA).withReaderSchema(new AvroSchema(readerSchema));
+        byte[] bytes = encodeSingleObject(SCHEMA, record("apm"));
 
         for (AvroMapper mapper : MAPPERS) {
-            JsonNode result = mapper.reader(resolving)
-                    .with(AvroReadFeature.READ_SINGLE_OBJECT_ENCODING)
-                    .readTree(bytes);
+            JsonNode result = singleObjectReader(mapper, resolving).readTree(bytes);
             assertEquals("apm", result.get("name").asString());
             assertEquals(7, result.get("count").asInt());
         }
     }
 
+    // Aliases of reader schema are applied to writer schema, but must not change
+    // its fingerprint
     @Test
     public void testReadWithReaderSchemaAliases() throws Exception
     {
-        Schema writerSchema = new Schema.Parser().parse("{"
-                + "\"type\": \"record\","
-                + "\"name\": \"OldRecord\","
-                + "\"fields\": ["
-                + "  {\"name\": \"oldName\", \"type\": \"string\"}"
-                + "]}");
-        Schema readerSchema = new Schema.Parser().parse("{"
-                + "\"type\": \"record\","
-                + "\"name\": \"NewRecord\", \"aliases\": [\"OldRecord\"],"
-                + "\"fields\": ["
-                + "  {\"name\": \"newName\", \"type\": \"string\", \"aliases\": [\"oldName\"]}"
-                + "]}");
-        Schema otherReaderSchema = new Schema.Parser().parse("{"
-                + "\"type\": \"record\","
-                + "\"name\": \"NewRecord\", \"aliases\": [\"OldRecord\"],"
-                + "\"fields\": ["
-                + "  {\"name\": \"newName\", \"type\": \"string\", \"aliases\": [\"oldName\"]},"
-                + "  {\"name\": \"count\", \"type\": \"int\", \"default\": 7}"
-                + "]}");
+        Schema writerSchema = schema("{'type':'record','name':'OldRecord','fields':["
+                + "{'name':'oldName','type':'string'}]}");
+        AvroSchema reader = new AvroSchema(schema(
+                "{'type':'record','name':'NewRecord','aliases':['OldRecord'],'fields':["
+                + "{'name':'newName','type':'string','aliases':['oldName']}]}"));
+        AvroSchema otherReader = new AvroSchema(schema(
+                "{'type':'record','name':'NewRecord','aliases':['OldRecord'],'fields':["
+                + "{'name':'newName','type':'string','aliases':['oldName']},"
+                + "{'name':'count','type':'int','default':7}]}"));
         GenericRecord record = new GenericData.Record(writerSchema);
         record.put("oldName", "apm");
-        byte[] bytes = toByteArray(new BinaryMessageEncoder<GenericRecord>(
-                GenericData.get(), writerSchema).encode(record));
+        byte[] bytes = encodeSingleObject(writerSchema, record);
 
-        final AvroSchema reader = new AvroSchema(readerSchema);
-        final AvroSchema otherReader = new AvroSchema(otherReaderSchema);
-        final AvroSchema[] schemas = new AvroSchema[] {
-                new AvroSchema(writerSchema).withReaderSchema(reader),
-                new AvroSchema(writerSchema).withUnsafeReaderSchema(reader),
-                new AvroSchema(writerSchema).withReaderSchema(reader).withReaderSchema(otherReader),
-                new AvroSchema(writerSchema).withReaderSchema(reader).withUnsafeReaderSchema(otherReader)
+        AvroSchema writer = new AvroSchema(writerSchema);
+        AvroSchema[] schemas = new AvroSchema[] {
+                writer.withReaderSchema(reader),
+                writer.withUnsafeReaderSchema(reader),
+                writer.withReaderSchema(reader).withReaderSchema(otherReader),
+                writer.withReaderSchema(reader).withUnsafeReaderSchema(otherReader)
         };
-        final long fingerprint = new AvroSchema(writerSchema).getWriterFingerprint();
         for (AvroSchema schema : schemas) {
-            assertEquals(fingerprint, schema.getWriterFingerprint());
+            assertEquals(writer.getWriterFingerprint(), schema.getWriterFingerprint());
         }
-        final AvroSchema renamed = new AvroSchema(new Schema.Parser().parse("{"
-                + "\"type\": \"record\","
-                + "\"name\": \"NewRecord\","
-                + "\"fields\": ["
-                + "  {\"name\": \"newName\", \"type\": \"string\"}"
-                + "]}")).withReaderSchema(otherReader);
-        assertNotEquals(fingerprint, renamed.getWriterFingerprint());
-        assertNotEquals(new AvroSchema(writerSchema).withReaderSchema(otherReader), renamed);
+        // Writer schema that equals the aliased one has a different fingerprint,
+        // and so the resolving schemas must not be equal either
+        AvroSchema renamed = new AvroSchema(schema("{'type':'record','name':'NewRecord','fields':["
+                + "{'name':'newName','type':'string'}]}")).withReaderSchema(otherReader);
+        assertNotEquals(writer.getWriterFingerprint(), renamed.getWriterFingerprint());
+        assertNotEquals(writer.withReaderSchema(otherReader), renamed);
+
         for (AvroMapper mapper : MAPPERS) {
             for (AvroSchema schema : schemas) {
-                JsonNode result = mapper.reader(schema)
-                        .with(AvroReadFeature.READ_SINGLE_OBJECT_ENCODING)
-                        .readTree(bytes);
-                assertEquals("apm", result.get("newName").asString());
+                assertEquals("apm", singleObjectReader(mapper, schema).readTree(bytes)
+                        .get("newName").asString());
             }
-            JsonNode result = mapper.reader(schemas[2])
-                    .with(AvroReadFeature.READ_SINGLE_OBJECT_ENCODING)
-                    .readTree(bytes);
-            assertEquals(7, result.get("count").asInt());
+            assertEquals(7, singleObjectReader(mapper, schemas[2]).readTree(bytes)
+                    .get("count").asInt());
         }
     }
 
+    // 0-field records consume no content, but their headers do
     @Test
     public void testReadEmptyRecords() throws Exception
     {
-        Schema emptySchema = new Schema.Parser().parse(
-                "{\"type\": \"record\", \"name\": \"Empty\", \"fields\": []}");
-        BinaryMessageEncoder<GenericRecord> encoder =
-                new BinaryMessageEncoder<>(GenericData.get(), emptySchema);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        out.write(toByteArray(encoder.encode(new GenericData.Record(emptySchema))));
-        out.write(toByteArray(encoder.encode(new GenericData.Record(emptySchema))));
-        byte[] bytes = out.toByteArray();
+        Schema emptySchema = schema("{'type':'record','name':'Empty','fields':[]}");
+        byte[] value = encodeSingleObject(emptySchema, new GenericData.Record(emptySchema));
+        byte[] bytes = concat(value, value);
         assertEquals(20, bytes.length);
 
         for (AvroMapper mapper : MAPPERS) {
-            try (MappingIterator<JsonNode> it = mapper.reader(new AvroSchema(emptySchema))
-                    .with(AvroReadFeature.READ_SINGLE_OBJECT_ENCODING)
+            try (MappingIterator<JsonNode> it = singleObjectReader(mapper, emptySchema)
                     .forType(JsonNode.class).readValues(bytes)) {
                 assertEquals(0, it.nextValue().size());
                 assertEquals(0, it.nextValue().size());
@@ -226,11 +157,11 @@ public class SingleObjectEncoding343Test extends AvroTestBase
     @Test
     public void testFailForTruncatedHeader() throws Exception
     {
-        byte[] bytes = Arrays.copyOf(encodeSingleObject(APACHE_SCHEMA, "apm"), 6);
+        byte[] bytes = Arrays.copyOf(encodeSingleObject(SCHEMA, record("apm")), 6);
 
         for (AvroMapper mapper : MAPPERS) {
             JacksonException e = assertThrows(JacksonException.class,
-                    () -> singleObjectReader(mapper).readTree(bytes));
+                    () -> singleObjectReader(mapper, SCHEMA).readTree(bytes));
             // Apache decoder reports end-of-input as `EOFException`, wrapped
             if (!(e.getCause() instanceof EOFException)) {
                 verifyException(e, "end-of-input");
@@ -241,42 +172,37 @@ public class SingleObjectEncoding343Test extends AvroTestBase
     @Test
     public void testFailForMissingHeader() throws Exception
     {
-        byte[] bytes = encodeBinary(APACHE_SCHEMA, "no header in this one");
-        byte[] otherVersion = encodeSingleObject(APACHE_SCHEMA, "apm");
+        byte[] otherVersion = encodeSingleObject(SCHEMA, record("apm"));
         otherVersion[1] = 0x02;
-        byte[] otherMarker = encodeSingleObject(APACHE_SCHEMA, "apm");
+        byte[] otherMarker = encodeSingleObject(SCHEMA, record("apm"));
         otherMarker[0] = (byte) 0xC2;
+        byte[] noHeader = encodeBinary(record("no header in this one"));
 
         for (AvroMapper mapper : MAPPERS) {
-            StreamReadException e = assertThrows(StreamReadException.class,
-                    () -> singleObjectReader(mapper).readTree(bytes));
-            verifyException(e, "Invalid Avro Single Object Encoding header");
-
-            e = assertThrows(StreamReadException.class,
-                    () -> singleObjectReader(mapper).readTree(otherVersion));
-            verifyException(e, "Invalid Avro Single Object Encoding header");
-            verifyException(e, "got 0xC3 0x02");
-
-            e = assertThrows(StreamReadException.class,
-                    () -> singleObjectReader(mapper).readTree(otherMarker));
-            verifyException(e, "Invalid Avro Single Object Encoding header");
-            verifyException(e, "got 0xC2 0x01");
+            ObjectReader r = singleObjectReader(mapper, SCHEMA);
+            verifyException(assertThrows(StreamReadException.class, () -> r.readTree(noHeader)),
+                    INVALID_HEADER);
+            verifyException(assertThrows(StreamReadException.class, () -> r.readTree(otherVersion)),
+                    INVALID_HEADER + ": expected marker bytes 0xC3 0x01, got 0xC3 0x02");
+            verifyException(assertThrows(StreamReadException.class, () -> r.readTree(otherMarker)),
+                    INVALID_HEADER + ": expected marker bytes 0xC3 0x01, got 0xC2 0x01");
         }
     }
 
     @Test
     public void testFailForFingerprintMismatch() throws Exception
     {
-        Schema otherSchema = new Schema.Parser().parse(OTHER_SCHEMA_JSON);
-        byte[] bytes = encodeSingleObject(otherSchema, "apm");
+        Schema otherSchema = schema(
+                "{'type':'record','name':'OtherRecord','fields':[{'name':'name','type':'string'}]}");
+        byte[] bytes = encodeSingleObject(otherSchema, record("apm"));
         String fingerprints = String.format(
                 "value has 0x%016X, writer schema used for reading has 0x%016X",
                 SchemaNormalization.parsingFingerprint64(otherSchema),
-                SchemaNormalization.parsingFingerprint64(APACHE_SCHEMA));
+                SchemaNormalization.parsingFingerprint64(SCHEMA));
 
         for (AvroMapper mapper : MAPPERS) {
             StreamReadException e = assertThrows(StreamReadException.class,
-                    () -> singleObjectReader(mapper).readTree(bytes));
+                    () -> singleObjectReader(mapper, SCHEMA).readTree(bytes));
             verifyException(e, "schema fingerprint mismatch");
             verifyException(e, fingerprints);
         }
@@ -285,18 +211,15 @@ public class SingleObjectEncoding343Test extends AvroTestBase
     @Test
     public void testFailForValueWithoutHeaderInSequence() throws Exception
     {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        out.write(encodeSingleObject(APACHE_SCHEMA, "a"));
-        out.write(encodeBinary(APACHE_SCHEMA, "no header in this one"));
-        byte[] bytes = out.toByteArray();
+        byte[] bytes = concat(encodeSingleObject(SCHEMA, record("a")),
+                encodeBinary(record("no header in this one")));
 
         for (AvroMapper mapper : MAPPERS) {
-            try (MappingIterator<JsonNode> it = singleObjectReader(mapper)
+            try (MappingIterator<JsonNode> it = singleObjectReader(mapper, SCHEMA)
                     .forType(JsonNode.class).readValues(bytes)) {
                 assertEquals("a", it.nextValue().get("name").asString());
-                StreamReadException e = assertThrows(StreamReadException.class,
-                        () -> it.nextValue());
-                verifyException(e, "Invalid Avro Single Object Encoding header");
+                verifyException(assertThrows(StreamReadException.class, it::nextValue),
+                        INVALID_HEADER);
             }
         }
     }
@@ -304,26 +227,19 @@ public class SingleObjectEncoding343Test extends AvroTestBase
     @Test
     public void testHeadersCountForMaxDocumentLength() throws Exception
     {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        for (int i = 0; i < 3; ++i) {
-            out.write(encodeSingleObject(APACHE_SCHEMA, "abc"));
-        }
-        byte[] bytes = out.toByteArray();
+        byte[] value = encodeSingleObject(SCHEMA, record("abc"));
+        byte[] bytes = concat(value, value, value);
         assertEquals(42, bytes.length);
 
         for (int maxLength : new int[] { 41, 42 }) {
             StreamReadConstraints constraints = StreamReadConstraints.builder()
                     .maxDocumentLength(maxLength).build();
-            for (AvroFactoryBuilder b : new AvroFactoryBuilder[] {
-                    AvroFactory.builderWithNativeDecoder(),
-                    AvroFactory.builderWithApacheDecoder(),
-                    AvroFactory.builderWithApacheDecoder().disable(AvroReadFeature.AVRO_BUFFERING) }) {
-                ObjectReader r = singleObjectReader(new AvroMapper(
-                        b.streamReadConstraints(constraints).build()))
-                        .forType(JsonNode.class);
-                try (MappingIterator<JsonNode> it = r.readValues(new ByteArrayInputStream(bytes))) {
+            for (AvroFactoryBuilder b : builders()) {
+                AvroMapper mapper = new AvroMapper(b.streamReadConstraints(constraints).build());
+                try (MappingIterator<JsonNode> it = singleObjectReader(mapper, SCHEMA)
+                        .forType(JsonNode.class).readValues(new ByteArrayInputStream(bytes))) {
                     if (maxLength < bytes.length) {
-                        assertThrows(StreamConstraintsException.class, () -> it.readAll());
+                        assertThrows(StreamConstraintsException.class, it::readAll);
                     } else {
                         assertEquals(3, it.readAll().size());
                     }
@@ -332,10 +248,12 @@ public class SingleObjectEncoding343Test extends AvroTestBase
         }
     }
 
+    // Fingerprint must be calculated the same way as by Apache Avro lib, for
+    // schema using all kinds of attributes that are not part of Parsing Canonical Form
     @Test
     public void testWriterFingerprintSameAsApache() throws Exception
     {
-        Schema schema = new Schema.Parser().parse(a2q("{"
+        Schema schema = schema("{"
                 +"'type':'record','name':'Order','namespace':'com.example.orders',"
                 +"'doc':'An order','aliases':['OldOrder'],'custom':'value',"
                 +"'fields':["
@@ -352,19 +270,13 @@ public class SingleObjectEncoding343Test extends AvroTestBase
                 +" {'name':'next','type':['null','Order'],'default':null},"
                 +" {'name':'line','type':{'type':'record','name':'Line',"
                 +"  'fields':[{'name':'qty','type':'int','default':1}]},'default':{'qty':2}}"
-                +"]}"));
-        byte[] bytes = toByteArray(new BinaryMessageEncoder<GenericRecord>(GenericData.get(), schema)
-                .encode(new GenericRecordBuilder(schema).build()));
-        long fingerprint = 0L;
-        for (int i = 9; i >= 2; --i) {
-            fingerprint = (fingerprint << 8) | (bytes[i] & 0xFFL);
-        }
+                +"]}");
+        byte[] bytes = encodeSingleObject(schema, new GenericRecordBuilder(schema).build());
+        long fingerprint = ByteBuffer.wrap(bytes, 2, 8).order(ByteOrder.LITTLE_ENDIAN).getLong();
         assertEquals(fingerprint, new AvroSchema(schema).getWriterFingerprint());
 
         for (AvroMapper mapper : MAPPERS) {
-            JsonNode result = mapper.reader(new AvroSchema(schema))
-                    .with(AvroReadFeature.READ_SINGLE_OBJECT_ENCODING)
-                    .readTree(bytes);
+            JsonNode result = singleObjectReader(mapper, schema).readTree(bytes);
             assertEquals("DONE", result.get("status").asString());
             assertEquals(2, result.get("line").get("qty").asInt());
         }
@@ -386,17 +298,12 @@ public class SingleObjectEncoding343Test extends AvroTestBase
                 new GenericData.Fixed(null, new byte[] { 1, 2 }), "\"AQI=\"" }
         };
         for (Object[] c : cases) {
-            final Schema schema = new Schema.Parser().parse(a2q((String) c[0]));
-            final byte[] value = toByteArray(new BinaryMessageEncoder<Object>(GenericData.get(), schema)
-                    .encode(c[1]));
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            out.write(value);
-            out.write(value);
-            final byte[] bytes = out.toByteArray();
+            final Schema schema = schema((String) c[0]);
+            final byte[] value = encodeSingleObject(schema, c[1]);
+            final byte[] bytes = concat(value, value);
 
             for (AvroMapper mapper : MAPPERS) {
-                ObjectReader r = mapper.reader(new AvroSchema(schema))
-                        .with(AvroReadFeature.READ_SINGLE_OBJECT_ENCODING)
+                ObjectReader r = singleObjectReader(mapper, schema)
                         .without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
                 for (boolean stream : new boolean[] { false, true }) {
                     try (JsonParser p = stream
@@ -414,72 +321,103 @@ public class SingleObjectEncoding343Test extends AvroTestBase
     @Test
     public void testHeaderNotExposedAsBinaryValue() throws Exception
     {
-        byte[] bytes = encodeSingleObject(APACHE_SCHEMA, "apm");
+        byte[] bytes = encodeSingleObject(SCHEMA, record("apm"));
         Schema stringSchema = Schema.create(Schema.Type.STRING);
-        byte[] base64 = toByteArray(new BinaryMessageEncoder<Object>(GenericData.get(), stringSchema)
-                .encode("AQI="));
+        byte[] base64 = encodeSingleObject(stringSchema, "AQI=");
 
         for (AvroMapper mapper : MAPPERS) {
-            try (JsonParser p = singleObjectReader(mapper).createParser(bytes)) {
+            try (JsonParser p = singleObjectReader(mapper, SCHEMA).createParser(bytes)) {
                 assertToken(JsonToken.START_OBJECT, p.nextToken());
                 assertNull(p.getEmbeddedObject());
             }
-            byte[] value = mapper.readerFor(byte[].class)
-                    .with(new AvroSchema(stringSchema))
-                    .with(AvroReadFeature.READ_SINGLE_OBJECT_ENCODING)
+            byte[] value = singleObjectReader(mapper, stringSchema)
+                    .forType(byte[].class)
                     .readValue(base64);
             assertArrayEquals(new byte[] { 1, 2 }, value);
         }
     }
 
-    /**
-     * Contrast: regular Avro binary encoding (NOT Single Object Encoding) works fine.
-     */
+    // Contrast: regular Avro binary encoding (NOT Single Object Encoding) works as before
     @Test
     public void testReadRegularBinaryEncoding() throws Exception
     {
-        byte[] bytes = encodeBinary(APACHE_SCHEMA, "apm");
-        // First byte should be 0x06 (zigzag VarInt for length 3), not 0xC3
+        byte[] bytes = encodeBinary(record("apm"));
+        // First byte is length of String (3 as zigzag VarInt), not 0xC3
         assertEquals((byte) 0x06, bytes[0]);
 
         for (AvroMapper mapper : MAPPERS) {
-            JsonNode result = mapper.reader(JACKSON_SCHEMA).readTree(bytes);
-            assertNotNull(result);
+            JsonNode result = mapper.reader(new AvroSchema(SCHEMA)).readTree(bytes);
             assertEquals("apm", result.get("name").asString());
         }
     }
 
-    private ObjectReader singleObjectReader(AvroMapper mapper) {
-        return mapper.reader(JACKSON_SCHEMA)
+    /*
+    /**********************************************************************
+    /* Helper methods
+    /**********************************************************************
+     */
+
+    private static AvroFactoryBuilder[] builders() {
+        return new AvroFactoryBuilder[] {
+                AvroFactory.builderWithNativeDecoder(),
+                AvroFactory.builderWithApacheDecoder(),
+                AvroFactory.builderWithApacheDecoder().disable(AvroReadFeature.AVRO_BUFFERING)
+        };
+    }
+
+    private static ObjectReader singleObjectReader(AvroMapper mapper, Schema schema) {
+        return singleObjectReader(mapper, new AvroSchema(schema));
+    }
+
+    private static ObjectReader singleObjectReader(AvroMapper mapper, AvroSchema schema) {
+        return mapper.reader(schema)
                 .with(AvroReadFeature.READ_SINGLE_OBJECT_ENCODING);
     }
 
-    private static byte[] encodeSingleObject(Schema schema, String name) throws Exception
+    private static void assertNames(MappingIterator<JsonNode> it, String... names) throws Exception
     {
-        BinaryMessageEncoder<GenericRecord> encoder =
-                new BinaryMessageEncoder<>(GenericData.get(), schema);
-        return toByteArray(encoder.encode(record(schema, name)));
+        try (it) {
+            List<JsonNode> values = it.readAll();
+            assertEquals(names.length, values.size());
+            for (int i = 0; i < names.length; ++i) {
+                assertEquals(names[i], values.get(i).get("name").asString());
+            }
+        }
     }
 
-    private static byte[] encodeBinary(Schema schema, String name) throws Exception
-    {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        BinaryEncoder binaryEncoder = EncoderFactory.get().binaryEncoder(out, null);
-        DatumWriter<GenericRecord> writer = new GenericDatumWriter<>(schema);
-        writer.write(record(schema, name), binaryEncoder);
-        binaryEncoder.flush();
-        return out.toByteArray();
+    private static Schema schema(String json) {
+        return new Schema.Parser().parse(a2q(json));
     }
 
-    private static GenericRecord record(Schema schema, String name) {
-        GenericRecord record = new GenericData.Record(schema);
+    private static GenericRecord record(String name) {
+        GenericRecord record = new GenericData.Record(SCHEMA);
         record.put("name", name);
         return record;
     }
 
-    private static byte[] toByteArray(ByteBuffer buf) {
+    private static byte[] encodeSingleObject(Schema schema, Object datum) throws Exception
+    {
+        ByteBuffer buf = new BinaryMessageEncoder<Object>(GenericData.get(), schema).encode(datum);
         byte[] bytes = new byte[buf.remaining()];
         buf.get(bytes);
         return bytes;
+    }
+
+    private static byte[] encodeBinary(GenericRecord record) throws Exception
+    {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        BinaryEncoder encoder = EncoderFactory.get().binaryEncoder(out, null);
+        new GenericDatumWriter<GenericRecord>(record.getSchema()).write(record, encoder);
+        encoder.flush();
+        return out.toByteArray();
+    }
+
+    private static byte[] concat(byte[]... parts) throws Exception
+    {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (byte[] part : parts) {
+            out.write(part);
+        }
+        return out.toByteArray();
     }
 }
