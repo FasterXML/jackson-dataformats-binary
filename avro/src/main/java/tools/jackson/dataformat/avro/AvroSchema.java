@@ -44,10 +44,16 @@ public class AvroSchema implements FormatSchema
     /**
      * Lazily calculated fingerprint of the writer schema; only valid once
      * {@link #_writerFingerprintSet} is {@code true}.
+     *
+     * @since 3.4
      */
     private long _writerFingerprint;
 
-    // Written after `_writerFingerprint` and read before it, to make it visible
+    /**
+     * Written after {@link #_writerFingerprint} and read before it, to make it visible.
+     *
+     * @since 3.4
+     */
     private volatile boolean _writerFingerprintSet;
 
     /**
@@ -197,6 +203,12 @@ r.getType().getName(), w.getFullName(), r.getFullName()));
         return _writerFingerprint;
     }
 
+    /**
+     * Accessor for the writer schema whose fingerprint {@link #getWriterFingerprint()}
+     * returns.
+     *
+     * @since 3.4
+     */
     Schema _fingerprintSchema() {
         return _writerSchema;
     }
@@ -336,8 +348,17 @@ r.getType().getName(), w.getFullName(), r.getFullName()));
     {
         private final Schema _readerSchema;
 
+        /**
+         * Writer schema as given, before aliases of the reader schema were applied:
+         * needed for calculating its fingerprint.
+         *
+         * @since 3.4
+         */
         private final Schema _originalWriterSchema;
 
+        /**
+         * @since 3.4
+         */
         public Resolving(Schema writer, Schema reader, Schema originalWriter)
         {
             super(writer);
@@ -345,10 +366,16 @@ r.getType().getName(), w.getFullName(), r.getFullName()));
             _originalWriterSchema = originalWriter;
         }
 
+        /**
+         * @since 3.4
+         */
         public static Resolving create(Schema writer, Schema reader, Schema originalWriter) {
             return new Resolving(writer, reader, originalWriter);
         }
 
+        /**
+         * @since 3.4
+         */
         @Override
         Schema _fingerprintSchema() {
             return _originalWriterSchema;

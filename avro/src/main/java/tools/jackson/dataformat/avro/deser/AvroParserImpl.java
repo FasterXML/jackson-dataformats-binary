@@ -29,6 +29,12 @@ public abstract class AvroParserImpl
      */
     protected final static int LONGEST_NON_CHUNKED_BINARY_READ = 250_000;
 
+    /**
+     * Length of the Avro "Single Object Encoding" header: 2-byte marker followed by
+     * 8-byte schema fingerprint.
+     *
+     * @since 3.4
+     */
     private final static int SINGLE_OBJECT_HEADER_LENGTH = 10;
 
     /*
@@ -527,6 +533,12 @@ public abstract class AvroParserImpl
         */
     }
 
+    /**
+     * Method called to read and verify the Avro "Single Object Encoding" header
+     * preceding a root-level value.
+     *
+     * @since 3.4
+     */
     final void _readSingleObjectHeader(long expectedFingerprint) throws IOException
     {
         decodeFixed(SINGLE_OBJECT_HEADER_LENGTH);
