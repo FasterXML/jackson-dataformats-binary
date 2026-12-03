@@ -41,7 +41,18 @@ public enum AvroWriteFeature
      * @since 3.0
      * 
      */
-    ADD_NULL_AS_DEFAULT_VALUE_IN_SCHEMA(false)
+    ADD_NULL_AS_DEFAULT_VALUE_IN_SCHEMA(false),
+
+    /**
+     * Write each root value in Avro Single Object Encoding, with the two-byte marker
+     * and the little-endian CRC-64-AVRO fingerprint of the writer schema. This allows
+     * Apache Avro's {@code BinaryMessageDecoder} to read the value.
+     *<p>
+     * Disabled by default. Writing a value with {@link #AVRO_FILE_OUTPUT} also enabled fails.
+     *
+     * @since 3.4
+     */
+    WRITE_SINGLE_OBJECT_ENCODING(false)
     ;
 
     private final boolean _defaultState;

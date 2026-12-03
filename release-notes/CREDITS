@@ -148,3 +148,13 @@ Vineet Singh (@Vineet829)
 * Contributed #343: (avro) Support Avro "single-object encoding" decoding with
   `AvroReadFeature.READ_SINGLE_OBJECT_ENCODING`
  (3.4.0)
+
+@salt-tony
+
+* Requested #172: (avro) Support Avro Single Object Encoding
+ (3.4.0)
+
+@fudianchn
+
+* Contributed #172: (avro) Add `AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING`
+ (3.4.0)

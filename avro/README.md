@@ -129,7 +129,20 @@ byte[] avroData = mapper.writer(schema)
    .writeValueAsBytes(empl);
 ```
 
-and that's about it, for now.
+### Writing Single Object Encoding
+
+Since 3.4, enable `AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING` to write messages for
+Apache Avro's `BinaryMessageDecoder` or Jackson's `READ_SINGLE_OBJECT_ENCODING` reader.
+
+```java
+byte[] message = mapper.writer(schema)
+   .with(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING)
+   .writeValueAsBytes(empl);
+```
+
+Each root value gets its own header, including each value written by a `SequenceWriter`.
+The default writer produces raw Avro data. Use `AVRO_FILE_OUTPUT` separately for Avro
+object container files.
 
 ## Avro Logical Types
 

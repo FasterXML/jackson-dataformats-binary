@@ -2,6 +2,8 @@ package tools.jackson.dataformat.avro.ser;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 
 import org.apache.avro.Schema;
 import org.apache.avro.file.DataFileWriter;
@@ -10,6 +12,7 @@ import org.apache.avro.generic.GenericRecord;
 import org.apache.avro.io.BinaryEncoder;
 import org.apache.avro.io.DatumWriter;
 
+import tools.jackson.core.exc.StreamWriteException;
 import tools.jackson.dataformat.avro.AvroGenerator;
 import tools.jackson.dataformat.avro.AvroWriteFeature;
 
@@ -29,6 +32,8 @@ class RootContext
      * Lazily created instance for encoding: reused in case of root value sequences.
      */
     private NonBSGenericDatumWriter<Object> _writer;
+
+    private byte[] _singleObjectHeader;
 
     public RootContext(AvroGenerator generator, Schema schema, BinaryEncoder encoder) {
         super(TYPE_ROOT, null, generator, schema, null);
@@ -84,22 +89,35 @@ class RootContext
 
     @Override
     public void writeValue(Object value) throws IOException {
-        // 19-Jan-2017, tatu: Implemented to allow/support root-level scalars, esp.
-        //   for Avro streams
-        _writer().write(value, _encoder);
+        if (_generator.isEnabled(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING)) {
+            _writeSingleObject(value);
+        } else {
+            _writer().write(value, _encoder);
+        }
     }
 
     @Override
     public void writeString(String value) throws IOException {
-        // 19-Jan-2017, tatu: Implemented to allow/support root-level scalars, esp.
-        //   for Avro streams
-        _writer().write(value, _encoder);
+        writeValue(value);
     }
 
     @Override
     public void writeNull() throws IOException {
-        // 19-Jan-2017, tatu: ... is this even legal?
-        _writer().write(null, _encoder);
+        writeValue(null);
+    }
+
+    private void _writeSingleObject(Object value) throws IOException {
+        if (_generator.isEnabled(AvroWriteFeature.AVRO_FILE_OUTPUT)) {
+            throw new StreamWriteException(_generator,
+                    "WRITE_SINGLE_OBJECT_ENCODING cannot be combined with AVRO_FILE_OUTPUT");
+        }
+        if (_singleObjectHeader == null) {
+            _singleObjectHeader = ByteBuffer.allocate(10).order(ByteOrder.LITTLE_ENDIAN)
+                    .put((byte) 0xC3).put((byte) 0x01)
+                    .putLong(_generator.getSchema().getWriterFingerprint()).array();
+        }
+        _encoder.writeFixed(_singleObjectHeader);
+        _writer().write(value, _encoder);
     }
 
     @SuppressWarnings("resource")
@@ -108,9 +126,16 @@ class RootContext
         final Object rootValue = _rootValue;
         _rootValue = null;
 
-        // 21-Feb-2017, tatu: As per [dataformats-binary#15], need to ensure schema gets
-        //   written, if using "File" format (not raw "rpc" one)
+        if (_generator.isEnabled(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING)) {
+            if (rootValue != null) {
+                _writeSingleObject(rootValue);
+            }
+            return;
+        }
         if (_generator.isEnabled(AvroWriteFeature.AVRO_FILE_OUTPUT)) {
+            if (_encoder.bytesBuffered() > 0) {
+                _encoder.flush();
+            }
             OutputStream outputStream = (OutputStream) _generator.streamWriteOutputTarget();
             DatumWriter<Object> datumWriter = new NonBSGenericDatumWriter<>(_schema);
             DataFileWriter<Object> dataFileWriter = new DataFileWriter<>(datumWriter);
@@ -120,8 +145,6 @@ class RootContext
             dataFileWriter.close();
             return;
         }
-        // 19-Jan-2017, tatu: Gets also called for root-level scalar, in which
-        //    case nothing (more) to output.
         if (rootValue != null) {
             _writer().write(rootValue, _encoder);
         }
