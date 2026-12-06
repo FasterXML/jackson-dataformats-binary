@@ -20,6 +20,9 @@ implementations)
   `AvroReadFeature.READ_SINGLE_OBJECT_ENCODING`
  (reported by @birTiwana)
  (contributed by @Vineet829)
+#397: (protobuf) Add `ProtobufReadFeature.READ_ENUMS_AS_STRINGS` to expose schema
+  names for standard enums, disabled by default
+ (requested by @itsmoonrack)
 
 3.3.1 (not yet released)
 

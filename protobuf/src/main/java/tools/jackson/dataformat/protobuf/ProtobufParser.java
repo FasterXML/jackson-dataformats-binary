@@ -1023,21 +1023,20 @@ public class ProtobufParser extends ParserMinimalBase
             break;
 
         case ENUM:
-            // 12-Feb-2015, tatu: Can expose as index (int) or name, but internally encoded as VInt.
-            //    So for now, expose as is; may add a feature to choose later on.
-            // But! May or may not be directly mapped; may need to translate
             {
                 int ix = _decodeLength();
-                if (_currentField.isStdEnum) {
+                String enumStr = null;
+                if (!_currentField.isStdEnum
+                        || ProtobufReadFeature.READ_ENUMS_AS_STRINGS.enabledIn(_formatFeatures)) {
+                    enumStr = _currentField.findEnumByIndex(ix);
+                }
+                if (_currentField.isStdEnum && (enumStr == null)) {
                     // Unknown ids passed as-is: databind handles them (see
                     // `ProtobufReadFeature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE`)
                     _numberInt = ix;
                     _numTypesValid = NR_INT;
                     type =  JsonToken.VALUE_NUMBER_INT;
                 } else {
-                    // Could translate to better id, but for now let databind
-                    // handle that part
-                    String enumStr = _currentField.findEnumByIndex(ix);
                     if (enumStr == null) {
                         if (ProtobufReadFeature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE.enabledIn(_formatFeatures)) {
                             enumStr = _currentField.getDefaultEnumValueName();
@@ -1435,7 +1434,8 @@ public class ProtobufParser extends ParserMinimalBase
             _binaryValue = ByteArrayBuilder.NO_BYTES;
             return JsonToken.VALUE_EMBEDDED_OBJECT;
         case ENUM:
-            if (valueField.isStdEnum) {
+            if (valueField.isStdEnum
+                    && !ProtobufReadFeature.READ_ENUMS_AS_STRINGS.enabledIn(_formatFeatures)) {
                 _numberInt = 0;
                 _numTypesValid = NR_INT;
                 return JsonToken.VALUE_NUMBER_INT;
@@ -1740,8 +1740,10 @@ public class ProtobufParser extends ParserMinimalBase
                 _state = STATE_ARRAY_VALUE_OTHER;
                 break;
             }
-            _updateToken(_readNextValue(_currentField.type, STATE_ARRAY_VALUE_OTHER));
-            return null;
+            {
+                final JsonToken t = _updateToken(_readNextValue(_currentField.type, STATE_ARRAY_VALUE_OTHER));
+                return (t == JsonToken.VALUE_STRING) ? getString() : null;
+            }
         case STATE_ARRAY_VALUE_OTHER: // unpacked
             if (_checkEnd()) { // need to check constraints set by surrounding Message (object)
                 _updateToken(JsonToken.END_ARRAY);
@@ -1768,8 +1770,8 @@ public class ProtobufParser extends ParserMinimalBase
                     if (_currentField.type == FieldType.STRING) {
                         break;
                     }
-                    _updateToken(_readNextValue(_currentField.type, STATE_ARRAY_VALUE_OTHER));
-                    return null;
+                    final JsonToken t = _updateToken(_readNextValue(_currentField.type, STATE_ARRAY_VALUE_OTHER));
+                    return (t == JsonToken.VALUE_STRING) ? getString() : null;
                 }
                 // otherwise, different field, need to end this array
                 _nextTag = tag;
@@ -1787,8 +1789,8 @@ public class ProtobufParser extends ParserMinimalBase
                 return null;
             }
             if (_currentField.type != FieldType.STRING) {
-                _updateToken(_readNextValue(_currentField.type, STATE_ARRAY_VALUE_PACKED));
-                return null;
+                final JsonToken t = _updateToken(_readNextValue(_currentField.type, STATE_ARRAY_VALUE_PACKED));
+                return (t == JsonToken.VALUE_STRING) ? getString() : null;
             }
             break;
         default:

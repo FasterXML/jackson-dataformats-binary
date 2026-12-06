@@ -19,7 +19,7 @@ public enum ProtobufReadFeature implements FormatFeature
      * independent of databind-level annotations such as
      * {@code @JsonEnumDefaultValue}.
      *<p>
-     * Feature has no effect on "standard" enums: their ids are exposed as-is
+     * Feature has no effect on "standard" enums: their unknown ids are exposed as-is
      * (as {@link tools.jackson.core.JsonToken#VALUE_NUMBER_INT}), so unknown
      * ids are handled by databind, configured with
      * {@code EnumFeature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE} or
@@ -29,7 +29,27 @@ public enum ProtobufReadFeature implements FormatFeature
      *
      * @since 3.3
      */
-    READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE(false)
+    READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE(false),
+
+    /**
+     * Feature that determines whether declared enum values are exposed using
+     * their names from the Protobuf schema (as
+     * {@link tools.jackson.core.JsonToken#VALUE_STRING}), even for "standard"
+     * enums whose ids are 0, 1, 2 and so on in declaration order.
+     * This uses schema names, not Java {@code Enum.toString()} values.
+     *<p>
+     * Unknown ids of standard enums are still exposed as
+     * {@link tools.jackson.core.JsonToken#VALUE_NUMBER_INT} for databind to handle.
+     * Non-standard enums continue to use schema names, with unknown ids handled
+     * according to {@link #READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE}.
+     *<p>
+     * Feature is disabled by default to preserve existing parser behavior:
+     * standard enum ids are exposed as numbers, non-standard enums as names.
+     * This feature does not change the Protobuf wire encoding.
+     *
+     * @since 3.4
+     */
+    READ_ENUMS_AS_STRINGS(false)
     ;
 
     /**
