@@ -67,7 +67,37 @@ public class FactoryPropertiesTest extends ProtobufTestBase
         assertTrue(PROTO_F.canHandleBinaryNatively());
         assertEquals(ProtobufReadFeature.class, PROTO_F.getFormatReadFeatureType());
         assertFalse(PROTO_F.isEnabled(ProtobufReadFeature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE));
+        assertFalse(PROTO_F.isEnabled(ProtobufReadFeature.READ_ENUMS_AS_STRINGS));
         assertNull(PROTO_F.getFormatWriteFeatureType());
+    }
+
+    @Test
+    public void testEnumNameReadFeature() throws Exception
+    {
+        ProtobufReadFeature feature = ProtobufReadFeature.READ_ENUMS_AS_STRINGS;
+        assertFalse(feature.enabledByDefault());
+        assertEquals(0, ProtobufReadFeature.collectDefaults());
+        assertEquals(1, ProtobufReadFeature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE.getMask());
+        assertEquals(2, feature.getMask());
+
+        ProtobufFactory factory = ProtobufFactory.builder().enable(feature).build();
+        assertTrue(factory.isEnabled(feature));
+        assertTrue(factory.copy().isEnabled(feature));
+        assertTrue(factory.rebuild().build().isEnabled(feature));
+        assertFalse(factory.rebuild().disable(feature).build().isEnabled(feature));
+
+        ProtobufMapper mapper = ProtobufMapper.builder().configure(feature, true).build();
+        assertTrue(mapper.isEnabled(feature));
+        assertFalse(mapper.rebuild().disable(feature).build().isEnabled(feature));
+        assertTrue(mapper.rebuild().disable(feature).enable(feature).build().isEnabled(feature));
+        ProtobufSchema schema = ProtobufSchemaLoader.std.parse(EnumHandlingTest.PROTOC_STANDARD_ENUM);
+        try (JsonParser p = mapper.reader().with(schema).createParser(new byte[] { 0x08, 0x01 })) {
+            assertToken(JsonToken.START_OBJECT, p.nextToken());
+            assertToken(JsonToken.PROPERTY_NAME, p.nextToken());
+            assertToken(JsonToken.VALUE_STRING, p.nextToken());
+            assertEquals("SECOND", p.getString());
+            assertToken(JsonToken.END_OBJECT, p.nextToken());
+        }
     }
 
     @Test
