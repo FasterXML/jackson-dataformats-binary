@@ -5,11 +5,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.cfg.MapperConfig;
+import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
+import com.fasterxml.jackson.databind.jsontype.TypeIdResolver;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -275,6 +278,30 @@ public class UntypedSubTypeValidationTest extends AvroTestBase
         }
         assertEquals(denials, vld.calls.get());
         assertFalse(INITIALIZED.contains("Unregistered"));
+    }
+
+    // `DeserializationProblemHandler` still gets to resolve type ids with no matching class
+    @Test
+    public void problemHandlerUsedForUnknownTypeId() throws Exception
+    {
+        AvroMapper mapper = AvroMapper.builder()
+                .addHandler(new DeserializationProblemHandler() {
+                    @Override
+                    public JavaType handleUnknownTypeId(DeserializationContext ctxt,
+                            JavaType baseType, String subTypeId, TypeIdResolver idResolver,
+                            String failureMsg) {
+                        return "com.old.Moved".equals(subTypeId)
+                                ? ctxt.constructType(Registered.class) : null;
+                    }
+                })
+                .build();
+        final String schemaJson = a2q("{'type':'record','namespace':'com.old','name':'Moved',"
+                + "'fields':[{'name':'x','type':'string'}]}");
+        Object result = mapper.readerFor(Object.class)
+                .with(mapper.schemaFrom(schemaJson))
+                .readValue(recordWithX("value"));
+        assertEquals(Registered.class, result.getClass());
+        assertEquals("value", ((Registered) result).x);
     }
 
     // All ways to construct `AvroMapper` use default validator

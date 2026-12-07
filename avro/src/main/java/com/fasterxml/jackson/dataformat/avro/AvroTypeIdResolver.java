@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.util.*;
 
 import com.fasterxml.jackson.databind.DatabindContext;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.exc.InvalidTypeIdException;
 import com.fasterxml.jackson.databind.jsontype.NamedType;
@@ -77,28 +79,38 @@ public class AvroTypeIdResolver extends ClassNameIdResolver
         if (subType != null) {
             id = _idFrom(null, subType, _typeFactory);
         }
+        // NOTE: not calling `super._typeFromId()` since we need to know whether type id
+        // was denied, and to avoid resolving it twice; but replicating what it does
+        final DeserializationContext dctxt = (ctxt instanceof DeserializationContext)
+                ? (DeserializationContext) ctxt : null;
+        if ((dctxt != null) && !_allowedSubtypes.contains(id)
+                && dctxt.isEnabled(DeserializationFeature.FAIL_ON_SUBTYPE_CLASS_NOT_REGISTERED)) {
+            // AvroTypeDeserializer expects null if we can't map the type ID to a class
+            return null;
+        }
         if (_deniedTypeIds.get(id) != null) {
             return null;
         }
-        // Resolve and validate first, to tell type ids validator denies (exception)
-        // from ones with no matching class (`null`): only former may be remembered
-        // (latter may depend on context ClassLoader, see [dataformats-binary#908])
         final JavaType t;
         try {
             t = ctxt.resolveAndValidateSubType(_baseType, id, _subTypeValidator);
         } catch (InvalidTypeIdException e) {
-            // For "untyped" values these are read as "natural" types (see
-            // `AvroSubTypeValidator`), for others handled as unknown type ids
+            // Denied by validator (or class otherwise not usable): remember, to avoid
+            // exception for every value. For "untyped" values these are read as "natural"
+            // types (see `AvroSubTypeValidator`), for others handled as unknown type ids.
+            // Type ids with no matching class (`null` below) are not remembered: that
+            // may depend on context ClassLoader, see [dataformats-binary#908]
             _deniedTypeIds.put(id, Boolean.TRUE);
             return null;
         } catch (IllegalArgumentException e) {
             return null;
         }
-        if (t == null) {
-            return null;
+        if ((t != null) || (dctxt == null)) {
+            return t;
         }
+        // No such class: let `DeserializationProblemHandler`s have a say
         try {
-            return super._typeFromId(id, ctxt);
+            return dctxt.handleUnknownTypeId(_baseType, id, this, "no such class found");
         } catch (InvalidTypeIdException | IllegalArgumentException e) {
             // AvroTypeDeserializer expects null if we can't map the type ID to a class; It will throw an appropriate error if we can't
             // find a usable type.

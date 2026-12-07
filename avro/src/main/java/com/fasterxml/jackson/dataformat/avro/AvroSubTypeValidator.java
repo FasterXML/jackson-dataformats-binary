@@ -41,7 +41,8 @@ import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
  * name existed. This prevents schema from being used for instantiating arbitrary
  * classes, important if schema may come from an untrusted source (like writer
  * schema included in Avro container files).
- * For other "unsafe" base types (like {@link java.io.Serializable} with
+ * Same for {@link java.io.Serializable}, which is also read as "untyped" by default.
+ * For other "unsafe" base types (like {@link java.lang.Comparable} with
  * {@code @Union}), such type ids are handled like unknown type ids (which
  * usually fails).
  *<p>
@@ -55,6 +56,11 @@ import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
  * {@code BasicPolymorphicTypeValidator.builder().allowIfSubTypeIsKnownSafe()},
  * with additional rules for allowed subtypes. Note that registered subtypes are only
  * allowed implicitly by this validator: custom validators need to allow them as well.
+ *<p>
+ * NOTE: only configured by default for {@link AvroMapper} (all constructors and
+ * builders): a plain {@code ObjectMapper} with {@link AvroFactory} (and
+ * {@code AvroModule}) needs it configured explicitly, with
+ * {@code ObjectMapper.setPolymorphicTypeValidator()}.
  *<p>
  * NOTE: as the default validator of {@code AvroMapper}, also used for other
  * polymorphic handling, like {@code @JsonTypeInfo(use = Id.CLASS)} on a property of an

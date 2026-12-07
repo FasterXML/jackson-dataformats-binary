@@ -27,11 +27,13 @@ Active maintainers:
   databind `PolymorphicTypeValidator`
   (NOTE: by default, for `java.lang.Object` and other "unsafe" base types (like
   `Serializable`) only registered subtypes and types known to be safe are allowed:
-  for `Object`, others are read as "natural" types; for other base types, they are
-  handled as unknown type ids. Also applies to `@JsonTypeInfo(use = Id.CLASS)` on
-  properties of "unsafe" base types. So, for example, "stringable" `java.net.URL`
-  values read as `String`s if untyped. Use `AvroSubTypeValidator.forTrustedSchemas()`
-  for earlier behavior)
+  for `Object` (and `Serializable`), others are read as "natural" types; for other
+  base types, they are handled as unknown type ids. Also applies to
+  `@JsonTypeInfo(use = Id.CLASS)` on properties of "unsafe" base types. So, for
+  example, "stringable" `java.net.URL` values read as `String`s if untyped.
+  Only default for `AvroMapper`: a plain `ObjectMapper` with `AvroFactory` needs
+  `setPolymorphicTypeValidator(AvroSubTypeValidator.instance)`.
+  Use `AvroSubTypeValidator.forTrustedSchemas()` for earlier behavior)
  (fix by @cowtowncoder, w/ Claude code)
 
 2.23.1 (not yet released)
