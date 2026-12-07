@@ -24,7 +24,9 @@ import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
  * default instance ({@link #instance}) only allows:
  *<ul>
  * <li>Registered subtypes (with {@code ObjectMapper.registerSubtypes()} or
- *   {@code @Union} annotation)
+ *   {@code @Union} annotation). NOTE: for {@link java.lang.Object} this means all
+ *   subtypes registered with {@code registerSubtypes()}, including ones registered
+ *   for other type hierarchies: schema may name any of them.
  *  </li>
  * <li>Types known to be safe, see {@link PolymorphicTypeValidator#isKnownSafeType}:
  *   JDK scalar and value types, enum types, and arrays and {@code java.util}
@@ -37,6 +39,12 @@ import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
  * name existed. This prevents schema from being used for instantiating arbitrary
  * classes, important if schema may come from an untrusted source (like writer
  * schema included in Avro container files).
+ * For other "unsafe" base types (like {@link java.io.Serializable} with
+ * {@code @Union}), type ids for such types fail with
+ * {@link tools.jackson.databind.exc.InvalidTypeIdException}.
+ *<p>
+ * NOTE: for {@link java.lang.Object}, type ids denied by any configured validator
+ * (not just this one) are read as "natural" types, as are malformed type ids.
  *<p>
  * To allow all subtypes (behavior before 3.4), configure {@link #forTrustedSchemas()}
  * instead (with {@code AvroMapper.builder().polymorphicTypeValidator(...)}): this
@@ -44,6 +52,11 @@ import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
  * a custom validator: for example one built with
  * {@code BasicPolymorphicTypeValidator.builder().allowIfSubTypeIsKnownSafe()},
  * with additional rules for allowed subtypes.
+ *<p>
+ * NOTE: as the default validator of {@code AvroMapper}, also used for other
+ * polymorphic handling, like {@code @JsonTypeInfo(use = Id.CLASS)} on a property of an
+ * "unsafe" base type: there, only types known to be safe are allowed (registered
+ * subtypes are only allowed for type ids from schema).
  */
 public final class AvroSubTypeValidator
     extends PolymorphicTypeValidator.Base
