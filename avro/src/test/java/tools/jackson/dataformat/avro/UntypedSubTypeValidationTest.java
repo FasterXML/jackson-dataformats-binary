@@ -161,6 +161,55 @@ public class UntypedSubTypeValidationTest extends AvroTestBase
         assertEquals("value", ((Registered) result).x);
     }
 
+    // Registered subtypes also allowed as array element types, type parameters
+    @Test
+    public void registeredSubtypeAsElementTypeUsed() throws Exception
+    {
+        AvroMapper mapper = mapperBuilder()
+                .registerSubtypes(Registered.class)
+                .build();
+        final String regName = Registered.class.getName();
+        Object result = mapper.readerFor(Object.class)
+                .with(mapper.schemaFrom(_arraySchema("Registered", "[L"+regName+";")))
+                .readValue(_arrayWithX("value"));
+        assertEquals(Registered[].class, result.getClass());
+        assertEquals("value", ((Registered[]) result)[0].x);
+
+        result = mapper.readerFor(Object.class)
+                .with(mapper.schemaFrom(_arraySchema("Registered",
+                        "java.util.ArrayList<"+regName+">")))
+                .readValue(_arrayWithX("value"));
+        assertEquals(ArrayList.class, result.getClass());
+        assertEquals(Registered.class, ((List<?>) result).get(0).getClass());
+    }
+
+    @Test
+    public void unregisteredElementTypeNotUsed() throws Exception
+    {
+        final String name = Unregistered.class.getName();
+        for (String typeId : new String[] { "[L"+name+";", "java.util.ArrayList<"+name+">" }) {
+            Object result = MAPPER.readerFor(Object.class)
+                    .with(MAPPER.schemaFrom(_arraySchema("Unregistered", typeId)))
+                    .readValue(_arrayWithX("value"));
+            assertEquals(List.of(Collections.singletonMap("x", "value")), result,
+                    "Wrong result for type id: "+typeId);
+        }
+        assertFalse(INITIALIZED.contains("Unregistered"));
+    }
+
+    private static String _arraySchema(String recordName, String typeId) {
+        return """
+                {"type":"array","items":%s,"java-class":"%s"}
+                """.formatted(record(recordName), typeId);
+    }
+
+    private byte[] _arrayWithX(String value) throws Exception {
+        return MAPPER.writer(MAPPER.schemaFrom("""
+                {"type":"array","items":%s}
+                """.formatted(record("Any"))))
+                .writeValueAsBytes(List.of(Collections.singletonMap("x", value)));
+    }
+
     // Declared (non-"untyped") types are not affected
     @Test
     public void typedReadNotAffected() throws Exception

@@ -20,6 +20,12 @@ implementations)
   `AvroReadFeature.READ_SINGLE_OBJECT_ENCODING`
  (reported by @birTiwana)
  (contributed by @Vineet829)
+#919: (avro) Limit classes schema type ids may name for "untyped" values, using
+  databind `PolymorphicTypeValidator`
+  (NOTE: by default, for `java.lang.Object` (and other "unsafe" base types) only
+  registered subtypes and types known to be safe are used; others read as "natural"
+  types. Use `AvroSubTypeValidator.forTrustedSchemas()` for earlier behavior)
+ (fix by @cowtowncoder, w/ Claude code)
 
 3.3.1 (not yet released)
 

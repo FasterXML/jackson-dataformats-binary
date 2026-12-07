@@ -118,9 +118,19 @@ public final class AvroSubTypeValidator
     @Override
     public Validity validateSubType(DatabindContext ctxt, JavaType baseType,
             JavaType subType) {
-        if (!_isLimited(baseType)
-                || _registeredSubTypes.contains(subType.getRawClass().getName())
-                || isKnownSafeType(subType)) {
+        if (!_isLimited(baseType)) {
+            return Validity.ALLOWED;
+        }
+        // Only check class named by type id itself (element type for arrays): element
+        // types of arrays and type parameters are validated separately (with this
+        // validator) by `DatabindContext.resolveAndValidateSubType()`, so may also be
+        // registered subtypes
+        Class<?> raw = subType.getRawClass();
+        while (raw.isArray()) {
+            raw = raw.getComponentType();
+        }
+        if (_registeredSubTypes.contains(raw.getName())
+                || isKnownSafeType(ctxt.constructType(raw))) {
             return Validity.ALLOWED;
         }
         return Validity.DENIED;
