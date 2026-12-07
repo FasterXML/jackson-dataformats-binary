@@ -30,7 +30,9 @@ import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
  *  </li>
  * <li>Types known to be safe, see {@link PolymorphicTypeValidator#isKnownSafeType}:
  *   JDK scalar and value types, enum types, and arrays and {@code java.util}
- *   container types (whose element types are validated the same way)
+ *   container types (whose element types are validated the same way).
+ *   NOTE: this means schema may name any enum type, which then gets initialized
+ *   (including its static initializers, if any).
  *  </li>
  *</ul>
  * Schema-provided type ids for other types are not used for "untyped" values
@@ -51,7 +53,8 @@ import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
  * is only safe if all schemas used for reading are trusted. Alternatively configure
  * a custom validator: for example one built with
  * {@code BasicPolymorphicTypeValidator.builder().allowIfSubTypeIsKnownSafe()},
- * with additional rules for allowed subtypes.
+ * with additional rules for allowed subtypes. Note that registered subtypes are only
+ * allowed implicitly by this validator: custom validators need to allow them as well.
  *<p>
  * NOTE: as the default validator of {@code AvroMapper}, also used for other
  * polymorphic handling, like {@code @JsonTypeInfo(use = Id.CLASS)} on a property of an

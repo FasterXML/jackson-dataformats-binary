@@ -1,17 +1,23 @@
 package tools.jackson.dataformat.avro;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
+import tools.jackson.databind.DatabindContext;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests for limits {@link AvroSubTypeValidator} places, by default, on type ids from
  * schema for "untyped" values: schema must not be usable for instantiating (or
- * initializing) arbitrary classes.
+ * initializing) arbitrary classes. Except for enum types, which are known safe
+ * (see {@code PolymorphicTypeValidator.isKnownSafeType()}): those do get initialized.
  */
 public class UntypedSubTypeValidationTest extends AvroTestBase
 {
@@ -239,6 +245,45 @@ public class UntypedSubTypeValidationTest extends AvroTestBase
                 .with(mapper.schemaFrom(record("Unregistered")))
                 .readValue(recordWithX("value"));
         assertEquals(Collections.singletonMap("x", "value"), result);
+        assertFalse(INITIALIZED.contains("Unregistered"));
+    }
+
+    static class CountingValidator extends PolymorphicTypeValidator.Base {
+        private static final long serialVersionUID = 1L;
+
+        // Number of denials
+        final AtomicInteger calls = new AtomicInteger();
+
+        @Override
+        public Validity validateSubType(DatabindContext ctxt, JavaType baseType,
+                JavaType subType) {
+            if (isKnownSafeType(subType)) {
+                return Validity.ALLOWED;
+            }
+            calls.incrementAndGet();
+            return Validity.DENIED;
+        }
+    }
+
+    // Denied type ids are remembered: not validated (nor exception created) for every value
+    @Test
+    public void deniedTypeIdValidatedOnce() throws Exception
+    {
+        CountingValidator vld = new CountingValidator();
+        AvroMapper mapper = mapperBuilder()
+                .polymorphicTypeValidator(vld)
+                .build();
+        ObjectReader r = mapper.readerFor(Object.class)
+                .with(mapper.schemaFrom(record("Unregistered")));
+        final byte[] doc = recordWithX("value");
+        assertEquals(Collections.singletonMap("x", "value"), r.readValue(doc));
+        final int denials = vld.calls.get();
+        assertTrue(denials > 0);
+        // No more denials (validation) for further values
+        for (int i = 0; i < 5; ++i) {
+            assertEquals(Collections.singletonMap("x", "value"), r.readValue(doc));
+        }
+        assertEquals(denials, vld.calls.get());
         assertFalse(INITIALIZED.contains("Unregistered"));
     }
 

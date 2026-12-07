@@ -10,6 +10,7 @@ import tools.jackson.databind.exc.InvalidTypeIdException;
 import tools.jackson.databind.jsontype.NamedType;
 import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
 import tools.jackson.databind.jsontype.impl.ClassNameIdResolver;
+import tools.jackson.databind.util.SimpleLookupCache;
 
 /**
  * {@link tools.jackson.databind.jsontype.TypeIdResolver} for Avro type IDs embedded in schemas.
@@ -20,7 +21,20 @@ public class AvroTypeIdResolver extends ClassNameIdResolver
 {
     private static final long serialVersionUID = 3L;
 
+    /**
+     * Maximum number of denied type ids to remember, see {@link #_deniedUntypedIds}.
+     */
+    private final static int MAX_DENIED_IDS = 200;
+
     private final Map<String, Class<?>> _idTypes;
+
+    /**
+     * Type ids for "untyped" values ({@link java.lang.Object}) that validator denied,
+     * remembered to avoid creating an exception for every value with such id
+     * (type ids are resolved for every value).
+     */
+    private final SimpleLookupCache<String, Boolean> _deniedUntypedIds
+        = new SimpleLookupCache<>(16, MAX_DENIED_IDS);
 
     public AvroTypeIdResolver(JavaType baseType,
             PolymorphicTypeValidator stv, Collection<NamedType> subTypes) {
@@ -52,6 +66,9 @@ public class AvroTypeIdResolver extends ClassNameIdResolver
         //   `AvroTypeDeserializer` decide: `super._typeFromId()` would instead call
         //   `handleUnknownTypeId()`, which throws. Other failures ("Illegal subtype",
         //   PTV denial, not-a-subtype) still propagate.
+        if (_deniedUntypedIds.get(id) != null) {
+            return null;
+        }
         final JavaType t;
         try {
             t = ctxt.resolveAndValidateSubType(_baseType, id, _subTypeValidator);
@@ -60,6 +77,7 @@ public class AvroTypeIdResolver extends ClassNameIdResolver
             //   (by default, ones for unregistered types not known to be safe, see
             //   `AvroSubTypeValidator`) are read as "natural" types as well
             if (_baseType.isJavaLangObject()) {
+                _deniedUntypedIds.put(id, Boolean.TRUE);
                 return null;
             }
             throw e;
