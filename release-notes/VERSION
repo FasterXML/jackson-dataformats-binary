@@ -29,6 +29,9 @@ implementations)
   So, for example, "stringable" `java.net.URL` values read as `String`s if untyped.
   Use `AvroSubTypeValidator.forTrustedSchemas()` for earlier behavior)
  (fix by @cowtowncoder, w/ Claude code)
+#922: (avro) `DeserializationProblemHandler.handleUnknownTypeId()` not called for
+  Avro type ids with no matching class; type ids resolved twice per value
+ (fix by @cowtowncoder, w/ Claude code)
 
 3.3.1 (not yet released)
 
