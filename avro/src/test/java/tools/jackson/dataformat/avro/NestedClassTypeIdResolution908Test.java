@@ -58,7 +58,7 @@ public class NestedClassTypeIdResolution908Test extends AvroTestBase
     // union index 1 (zigzag: 2), then int 42 (zigzag: 84)
     private final static byte[] AVRO_SECOND_42 = new byte[] { 2, 84 };
 
-    private final AvroMapper MAPPER = newMapper();
+    private final AvroMapper MAPPER = _trustedMapper();
 
     // Type id exposed by parser is name of the actual (nested) class; found
     // without initializing the class (name comes from possibly untrusted schema)
@@ -173,5 +173,12 @@ public class NestedClassTypeIdResolution908Test extends AvroTestBase
         ImplB impl = new ImplB();
         impl.b = b;
         return impl;
+    }
+
+    // Tests rely on classes named by schema being used for "untyped" values
+    private static AvroMapper _trustedMapper() {
+        return AvroMapper.builder()
+                .polymorphicTypeValidator(AvroSubTypeValidator.forTrustedSchemas())
+                .build();
     }
 }

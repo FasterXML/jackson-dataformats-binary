@@ -6,6 +6,7 @@ import java.util.Map;
 
 import tools.jackson.databind.DatabindContext;
 import tools.jackson.databind.JavaType;
+import tools.jackson.databind.exc.InvalidTypeIdException;
 import tools.jackson.databind.jsontype.NamedType;
 import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
 import tools.jackson.databind.jsontype.impl.ClassNameIdResolver;
@@ -23,7 +24,9 @@ public class AvroTypeIdResolver extends ClassNameIdResolver
 
     public AvroTypeIdResolver(JavaType baseType,
             PolymorphicTypeValidator stv, Collection<NamedType> subTypes) {
-        super(baseType, subTypes, stv);
+        // Registered subtypes are allowed by default validator even for "unsafe" base types
+        super(baseType, subTypes, (stv instanceof AvroSubTypeValidator avroStv)
+                ? avroStv.withRegisteredSubTypes(subTypes) : stv);
         _idTypes = new HashMap<>();
         if (subTypes != null) {
             for (NamedType namedType : subTypes) {
@@ -49,7 +52,19 @@ public class AvroTypeIdResolver extends ClassNameIdResolver
         //   `AvroTypeDeserializer` decide: `super._typeFromId()` would instead call
         //   `handleUnknownTypeId()`, which throws. Other failures ("Illegal subtype",
         //   PTV denial, not-a-subtype) still propagate.
-        if (ctxt.resolveAndValidateSubType(_baseType, id, _subTypeValidator) == null) {
+        final JavaType t;
+        try {
+            t = ctxt.resolveAndValidateSubType(_baseType, id, _subTypeValidator);
+        } catch (InvalidTypeIdException e) {
+            // ... except that for "untyped" values, type ids validator does not allow
+            //   (by default, ones for unregistered types not known to be safe, see
+            //   `AvroSubTypeValidator`) are read as "natural" types as well
+            if (_baseType.isJavaLangObject()) {
+                return null;
+            }
+            throw e;
+        }
+        if (t == null) {
             return null;
         }
         // Class exists: let `super` resolve it, with all its checks (like

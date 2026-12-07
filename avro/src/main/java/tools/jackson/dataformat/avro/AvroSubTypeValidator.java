@@ -1,38 +1,134 @@
 package tools.jackson.dataformat.avro;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
 import tools.jackson.databind.DatabindContext;
 import tools.jackson.databind.JavaType;
+import tools.jackson.databind.jsontype.DefaultBaseTypeLimitingValidator;
+import tools.jackson.databind.jsontype.NamedType;
 import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
 
 /**
- * Simple {@link PolymorphicTypeValidator} implementation used by with Avro's
- * polymorphic type handling. Does actually allow all subtypes because set of
- * allowed types is dictated by Avro Schema and not by arbitrary class names.
+ * {@link PolymorphicTypeValidator} implementation used by default with Avro's
+ * polymorphic type handling, where type ids come from Avro schema (names of
+ * record, enum and fixed types; {@code java-class} and related properties).
  *<p>
- * Note that use of validator in any other context, like with formats that allow
- * arbitrary class names, would be unsafe.
+ * For most base types all subtypes are allowed, since the declared base type
+ * (along with {@code @Union} annotation) bounds the set of possible subtypes.
+ * But for "unsafe" base types -- most importantly {@link java.lang.Object}, used
+ * for "untyped" values; see
+ * {@link DefaultBaseTypeLimitingValidator.UnsafeBaseTypes} for full list --
+ * default instance ({@link #instance}) only allows:
+ *<ul>
+ * <li>Registered subtypes (with {@code ObjectMapper.registerSubtypes()} or
+ *   {@code @Union} annotation)
+ *  </li>
+ * <li>Types known to be safe, see {@link PolymorphicTypeValidator#isKnownSafeType}:
+ *   JDK scalar and value types, enum types, and arrays and {@code java.util}
+ *   container types (whose element types are validated the same way)
+ *  </li>
+ *</ul>
+ * Schema-provided type ids for other types are not used for "untyped" values
+ * ({@link java.lang.Object}), which are read as "natural" types ({@code Map},
+ * {@code List}, {@code String} and so on) instead, same as if no class with the
+ * name existed. This prevents schema from being used for instantiating arbitrary
+ * classes, important if schema may come from an untrusted source (like writer
+ * schema included in Avro container files).
+ *<p>
+ * To allow all subtypes (behavior before 3.4), configure {@link #forTrustedSchemas()}
+ * instead (with {@code AvroMapper.builder().polymorphicTypeValidator(...)}): this
+ * is only safe if all schemas used for reading are trusted. Alternatively configure
+ * a custom validator: for example one built with
+ * {@code BasicPolymorphicTypeValidator.builder().allowIfSubTypeIsKnownSafe()},
+ * with additional rules for allowed subtypes.
  */
-final class AvroSubTypeValidator
+public final class AvroSubTypeValidator
     extends PolymorphicTypeValidator.Base
 {
     private static final long serialVersionUID = 3L;
 
-    public final static AvroSubTypeValidator instance = new AvroSubTypeValidator();
+    /**
+     * Default instance: only allows registered subtypes and types known to
+     * be safe for "unsafe" base types (like {@link java.lang.Object}).
+     */
+    public final static AvroSubTypeValidator instance = new AvroSubTypeValidator(true,
+            Collections.emptySet());
+
+    private final static AvroSubTypeValidator TRUSTED_SCHEMAS = new AvroSubTypeValidator(false,
+            Collections.emptySet());
+
+    /**
+     * Whether subtypes of "unsafe" base types are limited.
+     */
+    private final boolean _limitUnsafeBaseTypes;
+
+    /**
+     * Names of classes of registered subtypes.
+     */
+    private final Set<String> _registeredSubTypes;
+
+    private AvroSubTypeValidator(boolean limitUnsafeBaseTypes, Set<String> registeredSubTypes) {
+        _limitUnsafeBaseTypes = limitUnsafeBaseTypes;
+        _registeredSubTypes = registeredSubTypes;
+    }
+
+    /**
+     * Accessor for validator that allows all subtypes for all base types
+     * (behavior before 3.4): only safe to use if all schemas used for reading
+     * are trusted.
+     *
+     * @since 3.4
+     */
+    public static AvroSubTypeValidator forTrustedSchemas() {
+        return TRUSTED_SCHEMAS;
+    }
+
+    /**
+     * Factory method for constructing validator that also allows given
+     * registered subtypes.
+     */
+    AvroSubTypeValidator withRegisteredSubTypes(Collection<NamedType> subTypes) {
+        if (!_limitUnsafeBaseTypes || (subTypes == null) || subTypes.isEmpty()) {
+            return this;
+        }
+        Set<String> names = new HashSet<>(_registeredSubTypes);
+        for (NamedType t : subTypes) {
+            names.add(t.getType().getName());
+        }
+        return new AvroSubTypeValidator(_limitUnsafeBaseTypes, names);
+    }
 
     @Override
     public Validity validateBaseType(DatabindContext ctxt, JavaType baseType) {
-        return Validity.ALLOWED;
+        return _isLimited(baseType) ? Validity.INDETERMINATE : Validity.ALLOWED;
     }
 
     @Override
     public Validity validateSubClassName(DatabindContext ctxt,
             JavaType baseType, String subClassName) {
-        return Validity.ALLOWED;
+        if (!_isLimited(baseType) || _registeredSubTypes.contains(subClassName)) {
+            return Validity.ALLOWED;
+        }
+        return Validity.INDETERMINATE;
     }
 
     @Override
     public Validity validateSubType(DatabindContext ctxt, JavaType baseType,
             JavaType subType) {
-        return Validity.ALLOWED;
+        if (!_isLimited(baseType)
+                || _registeredSubTypes.contains(subType.getRawClass().getName())
+                || isKnownSafeType(subType)) {
+            return Validity.ALLOWED;
+        }
+        return Validity.DENIED;
+    }
+
+    private boolean _isLimited(JavaType baseType) {
+        return _limitUnsafeBaseTypes
+                && DefaultBaseTypeLimitingValidator.UnsafeBaseTypes.instance
+                    .isUnsafeBaseType(baseType.getRawClass());
     }
 }

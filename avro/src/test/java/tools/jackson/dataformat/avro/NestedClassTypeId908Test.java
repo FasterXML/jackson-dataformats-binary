@@ -107,7 +107,7 @@ public class NestedClassTypeId908Test extends AvroTestBase
     public void testRoundTripWithContextClassLoader() throws Exception
     {
         try (URLClassLoader loader = isolatedLoader()) {
-            Object result = _roundTrip(newMapper(), loader, loader);
+            Object result = _roundTrip(_trustedMapper(), loader, loader);
             assertEquals(NS + "$ImplB", result.getClass().getName());
             assertSame(loader, result.getClass().getClassLoader());
             assertEquals(42, result.getClass().getField("b").get(result));
@@ -119,7 +119,7 @@ public class NestedClassTypeId908Test extends AvroTestBase
     public void testReadWithoutContextClassLoader() throws Exception
     {
         try (URLClassLoader loader = isolatedLoader()) {
-            _assertBoundAsMap(_roundTrip(newMapper(), loader, null));
+            _assertBoundAsMap(_roundTrip(_trustedMapper(), loader, null));
         }
     }
 
@@ -131,16 +131,16 @@ public class NestedClassTypeId908Test extends AvroTestBase
         try (URLClassLoader loader1 = isolatedLoader();
                 URLClassLoader loader2 = isolatedLoader()) {
             // first: lookup that fails
-            _assertBoundAsMap(_roundTrip(newMapper(), loader1, null));
+            _assertBoundAsMap(_roundTrip(_trustedMapper(), loader1, null));
 
-            Object result1 = _roundTrip(newMapper(), loader1, loader1);
+            Object result1 = _roundTrip(_trustedMapper(), loader1, loader1);
             assertSame(loader1, result1.getClass().getClassLoader());
 
-            Object result2 = _roundTrip(newMapper(), loader2, loader2);
+            Object result2 = _roundTrip(_trustedMapper(), loader2, loader2);
             assertSame(loader2, result2.getClass().getClassLoader());
 
             // and failing lookup still fails
-            _assertBoundAsMap(_roundTrip(newMapper(), loader1, null));
+            _assertBoundAsMap(_roundTrip(_trustedMapper(), loader1, null));
         }
     }
 
@@ -149,7 +149,7 @@ public class NestedClassTypeId908Test extends AvroTestBase
     @Test
     public void testFailedLookupNotRetained() throws Exception
     {
-        final AvroMapper mapper = newMapper();
+        final AvroMapper mapper = _trustedMapper();
         final AvroSchema schema = mapper.schemaFrom(SCHEMA_JSON);
         try (URLClassLoader loader = isolatedLoader()) {
             _assertBoundAsMap(_roundTrip(mapper, schema, loader, null));
@@ -166,7 +166,7 @@ public class NestedClassTypeId908Test extends AvroTestBase
     @Test
     public void testSuccessfulLookupNotSharedAcrossClassLoaders() throws Exception
     {
-        final AvroMapper mapper = newMapper();
+        final AvroMapper mapper = _trustedMapper();
         final AvroSchema schema = mapper.schemaFrom(SCHEMA_JSON);
         try (URLClassLoader loader = isolatedLoader()) {
             assertEquals(NS + "$ImplB", _streamingTypeId(mapper, schema, loader));
@@ -233,5 +233,12 @@ public class NestedClassTypeId908Test extends AvroTestBase
         } finally {
             thread.setContextClassLoader(oldLoader);
         }
+    }
+
+    // Tests rely on classes named by schema being used for "untyped" values
+    private static AvroMapper _trustedMapper() {
+        return AvroMapper.builder()
+                .polymorphicTypeValidator(AvroSubTypeValidator.forTrustedSchemas())
+                .build();
     }
 }
