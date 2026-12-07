@@ -108,6 +108,7 @@ public class AvroMapper extends ObjectMapper
      */
     public AvroMapper(AvroFactory f) {
         super(f);
+        _initPTV();
         registerModule(new AvroModule());
     }
 
@@ -118,6 +119,7 @@ public class AvroMapper extends ObjectMapper
      */
     public AvroMapper(Module... modules) {
         super(new AvroFactory());
+        _initPTV();
         registerModules(modules);
     }
 
@@ -128,11 +130,22 @@ public class AvroMapper extends ObjectMapper
      */
     public AvroMapper(AvroFactory f, Module... modules) {
         super(f);
+        _initPTV();
         registerModules(modules);
     }
 
     protected AvroMapper(ObjectMapper src) {
         super(src);
+    }
+
+    /**
+     * Avro type ids come from schema: use validator that limits subtypes of
+     * "unsafe" base types like {@code Object}, see {@link AvroSubTypeValidator}.
+     *
+     * @since 2.24
+     */
+    private void _initPTV() {
+        setPolymorphicTypeValidator(AvroSubTypeValidator.instance);
     }
 
     /**

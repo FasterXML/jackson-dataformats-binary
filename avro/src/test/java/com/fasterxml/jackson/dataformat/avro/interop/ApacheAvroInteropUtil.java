@@ -16,6 +16,7 @@ import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.exc.InvalidDefinitionException;
 import com.fasterxml.jackson.dataformat.avro.AvroMapper;
+import com.fasterxml.jackson.dataformat.avro.AvroSubTypeValidator;
 import com.fasterxml.jackson.dataformat.avro.AvroSchema;
 import com.fasterxml.jackson.dataformat.avro.testsupport.BiFunction;
 import com.fasterxml.jackson.dataformat.avro.testsupport.Function;
@@ -80,7 +81,11 @@ public class ApacheAvroInteropUtil {
         }
     };
 
-    private static final AvroMapper MAPPER = new AvroMapper();
+    // Interop tests read "untyped" values (`Object`) and expect classes named by
+    // schema to be used: so need to trust schemas
+    private static final AvroMapper MAPPER = AvroMapper.builder()
+            .polymorphicTypeValidator(AvroSubTypeValidator.forTrustedSchemas())
+            .build();
 
     /*
      * Special subclass of ReflectData that knows how to resolve and bind generic types. This saves us much pain of

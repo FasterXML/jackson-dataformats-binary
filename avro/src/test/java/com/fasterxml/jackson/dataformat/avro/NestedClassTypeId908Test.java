@@ -230,4 +230,12 @@ public class NestedClassTypeId908Test extends AvroTestBase
             thread.setContextClassLoader(oldLoader);
         }
     }
+
+    // Tests rely on classes named by schema being used for "untyped" values
+    @Override
+    protected AvroMapper newMapper() {
+        return AvroMapper.builder()
+                .polymorphicTypeValidator(AvroSubTypeValidator.forTrustedSchemas())
+                .build();
+    }
 }
