@@ -23,6 +23,8 @@ public class AvroTypeIdResolver extends ClassNameIdResolver
 
     /**
      * Maximum number of denied type ids to remember, see {@link #_deniedUntypedIds}.
+     *
+     * @since 3.4
      */
     private final static int MAX_DENIED_IDS = 200;
 
@@ -32,6 +34,8 @@ public class AvroTypeIdResolver extends ClassNameIdResolver
      * Type ids for "untyped" values ({@link java.lang.Object}) that validator denied,
      * remembered to avoid creating an exception for every value with such id
      * (type ids are resolved for every value).
+     *
+     * @since 3.4
      */
     private final SimpleLookupCache<String, Boolean> _deniedUntypedIds
         = new SimpleLookupCache<>(16, MAX_DENIED_IDS);

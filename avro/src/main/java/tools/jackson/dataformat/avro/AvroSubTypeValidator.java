@@ -60,6 +60,8 @@ import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
  * polymorphic handling, like {@code @JsonTypeInfo(use = Id.CLASS)} on a property of an
  * "unsafe" base type: there, only types known to be safe are allowed (registered
  * subtypes are only allowed for type ids from schema).
+ *<p>
+ * NOTE: {@code public} since 3.4 (package-private before).
  */
 public final class AvroSubTypeValidator
     extends PolymorphicTypeValidator.Base
@@ -73,19 +75,31 @@ public final class AvroSubTypeValidator
     public final static AvroSubTypeValidator instance = new AvroSubTypeValidator(true,
             Collections.emptySet());
 
+    /**
+     * Instance that allows all subtypes, see {@link #forTrustedSchemas()}.
+     *
+     * @since 3.4
+     */
     private final static AvroSubTypeValidator TRUSTED_SCHEMAS = new AvroSubTypeValidator(false,
             Collections.emptySet());
 
     /**
      * Whether subtypes of "unsafe" base types are limited.
+     *
+     * @since 3.4
      */
     private final boolean _limitUnsafeBaseTypes;
 
     /**
      * Names of classes of registered subtypes.
+     *
+     * @since 3.4
      */
     private final Set<String> _registeredSubTypes;
 
+    /**
+     * @since 3.4
+     */
     private AvroSubTypeValidator(boolean limitUnsafeBaseTypes, Set<String> registeredSubTypes) {
         _limitUnsafeBaseTypes = limitUnsafeBaseTypes;
         _registeredSubTypes = registeredSubTypes;
@@ -105,6 +119,8 @@ public final class AvroSubTypeValidator
     /**
      * Factory method for constructing validator that also allows given
      * registered subtypes.
+     *
+     * @since 3.4
      */
     AvroSubTypeValidator withRegisteredSubTypes(Collection<NamedType> subTypes) {
         if (!_limitUnsafeBaseTypes || (subTypes == null) || subTypes.isEmpty()) {
@@ -152,6 +168,9 @@ public final class AvroSubTypeValidator
         return Validity.DENIED;
     }
 
+    /**
+     * @since 3.4
+     */
     private boolean _isLimited(JavaType baseType) {
         return _limitUnsafeBaseTypes
                 && DefaultBaseTypeLimitingValidator.UnsafeBaseTypes.instance
