@@ -6,10 +6,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import tools.jackson.databind.DatabindContext;
+import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectReader;
+import tools.jackson.databind.deser.DeserializationProblemHandler;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
+import tools.jackson.databind.jsontype.TypeIdResolver;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -285,6 +288,70 @@ public class UntypedSubTypeValidationTest extends AvroTestBase
         }
         assertEquals(denials, vld.calls.get());
         assertFalse(INITIALIZED.contains("Unregistered"));
+    }
+
+    // `DeserializationProblemHandler` gets to resolve type ids with no matching class
+    @Test
+    public void problemHandlerUsedForUnknownTypeId() throws Exception
+    {
+        AvroMapper mapper = mapperBuilder()
+                .addHandler(new DeserializationProblemHandler() {
+                    @Override
+                    public JavaType handleUnknownTypeId(DeserializationContext ctxt,
+                            JavaType baseType, String subTypeId, TypeIdResolver idResolver,
+                            String failureMsg) {
+                        return "com.old.Moved".equals(subTypeId)
+                                ? ctxt.constructType(Registered.class) : null;
+                    }
+                })
+                .build();
+        final String schemaJson = """
+                {"type":"record","namespace":"com.old","name":"Moved",
+                 "fields":[{"name":"x","type":"string"}]}
+                """;
+        Object result = mapper.readerFor(Object.class)
+                .with(mapper.schemaFrom(schemaJson))
+                .readValue(recordWithX("value"));
+        assertEquals(Registered.class, result.getClass());
+        assertEquals("value", ((Registered) result).x);
+
+        // and if handler does not resolve, still read as "natural" type
+        result = mapper.readerFor(Object.class)
+                .with(mapper.schemaFrom(record("NoSuchClass")))
+                .readValue(recordWithX("value"));
+        assertEquals(Collections.singletonMap("x", "value"), result);
+    }
+
+    static class AllowAllCountingValidator extends PolymorphicTypeValidator.Base {
+        private static final long serialVersionUID = 1L;
+
+        final AtomicInteger calls = new AtomicInteger();
+
+        @Override
+        public Validity validateSubType(DatabindContext ctxt, JavaType baseType,
+                JavaType subType) {
+            if (subType.hasRawClass(Registered.class)) {
+                calls.incrementAndGet();
+            }
+            return Validity.ALLOWED;
+        }
+    }
+
+    // Type ids are resolved and validated only once per value
+    @Test
+    public void typeIdValidatedOncePerValue() throws Exception
+    {
+        AllowAllCountingValidator vld = new AllowAllCountingValidator();
+        AvroMapper mapper = mapperBuilder()
+                .polymorphicTypeValidator(vld)
+                .build();
+        ObjectReader r = mapper.readerFor(Object.class)
+                .with(mapper.schemaFrom(record("Registered")));
+        final byte[] doc = recordWithX("value");
+        assertEquals(Registered.class, r.readValue(doc).getClass());
+        final int first = vld.calls.get();
+        assertEquals(Registered.class, r.readValue(doc).getClass());
+        assertEquals(1, vld.calls.get() - first);
     }
 
     // Behavior before 3.4 available, if schemas are trusted
