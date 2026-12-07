@@ -23,6 +23,16 @@ Active maintainers:
   for nested classes, not `package.Outer$Inner`); probing now done by
   `AvroParser.getTypeId()`, using context ClassLoader first.
   Also: `AvroParser.getSchema()` now returns schema set, instead of `null`)
+#920: (avro) Limit classes schema type ids may name for "untyped" values, using
+  databind `PolymorphicTypeValidator`
+  (NOTE: by default, for `java.lang.Object` and other "unsafe" base types (like
+  `Serializable`) only registered subtypes and types known to be safe are allowed:
+  for `Object`, others are read as "natural" types; for other base types, they are
+  handled as unknown type ids. Also applies to `@JsonTypeInfo(use = Id.CLASS)` on
+  properties of "unsafe" base types. So, for example, "stringable" `java.net.URL`
+  values read as `String`s if untyped. Use `AvroSubTypeValidator.forTrustedSchemas()`
+  for earlier behavior)
+ (fix by @cowtowncoder, w/ Claude code)
 
 2.23.1 (not yet released)
 
