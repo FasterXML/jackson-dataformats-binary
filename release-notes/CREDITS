@@ -148,3 +148,8 @@ Vineet Singh (@Vineet829)
 * Contributed #343: (avro) Support Avro "single-object encoding" decoding with
   `AvroReadFeature.READ_SINGLE_OBJECT_ENCODING`
  (3.4.0)
+
+@secondseccve
+
+* Reported #920: (avro) Limit classes schema type ids may name for "untyped" values
+ (3.4.0)

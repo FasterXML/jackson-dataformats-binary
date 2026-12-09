@@ -28,6 +28,7 @@ implementations)
   Also applies to `@JsonTypeInfo(use = Id.CLASS)` on properties of "unsafe" base types.
   So, for example, "stringable" `java.net.URL` values read as `String`s if untyped.
   Use `AvroSubTypeValidator.forTrustedSchemas()` for earlier behavior)
+ (reported by @secondseccve)
  (fix by @cowtowncoder, w/ Claude code)
 #922: (avro) `DeserializationProblemHandler.handleUnknownTypeId()` not called for
   Avro type ids with no matching class; type ids resolved twice per value
