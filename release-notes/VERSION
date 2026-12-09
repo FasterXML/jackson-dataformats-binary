@@ -62,6 +62,9 @@ implementations)
   with zero-length elements (`null`, zero-length `fixed`), whose item count is not
   bounded by input length
  (fix by @cowtowncoder, w/ Claude code)
+#923: (smile) Non-blocking `nextNameMatch()` returns `MATCH_END_OBJECT` on `NOT_AVAILABLE`
+  after nested Object end
+ (fix by @cowtowncoder, w/ Claude code)
 
 3.3.0 (07-Nov-2026)
 
