@@ -34,6 +34,7 @@ Active maintainers:
   Only default for `AvroMapper`: a plain `ObjectMapper` with `AvroFactory` needs
   `setPolymorphicTypeValidator(AvroSubTypeValidator.instance)`.
   Use `AvroSubTypeValidator.forTrustedSchemas()` for earlier behavior)
+ (reported by @secondseccve)
  (fix by @cowtowncoder, w/ Claude code)
 
 2.23.1 (not yet released)

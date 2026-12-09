@@ -530,3 +530,8 @@ Dhanraj E (@Dhanu-dynamic)
 * Contributed #912: (cbor) Do not read 32-bit lengths of 2^31 or more as
   indefinite length
  (2.21.9)
+
+@secondseccve
+
+* Reported #920: (avro) Limit classes schema type ids may name for "untyped" values
+ (2.24.0)
