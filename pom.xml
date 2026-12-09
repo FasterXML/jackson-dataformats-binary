@@ -95,6 +95,24 @@
            </execution>
          </executions>
        </plugin>
+       <plugin>
+         <!-- 08-Dec-2026, tatu: Run test classes concurrently (methods of a class
+              still sequentially, on one thread) to reduce test suite run time.
+              Annotate classes that must not run concurrently with others with
+              `@org.junit.jupiter.api.parallel.Isolated`.
+           -->
+         <groupId>org.apache.maven.plugins</groupId>
+         <artifactId>maven-surefire-plugin</artifactId>
+         <configuration>
+           <properties>
+             <configurationParameters>
+               junit.jupiter.execution.parallel.enabled = true
+               junit.jupiter.execution.parallel.mode.default = same_thread
+               junit.jupiter.execution.parallel.mode.classes.default = concurrent
+             </configurationParameters>
+           </properties>
+         </configuration>
+       </plugin>
       </plugins>
     </pluginManagement>
   </build>
