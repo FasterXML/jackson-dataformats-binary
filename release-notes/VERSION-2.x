@@ -23,6 +23,19 @@ Active maintainers:
   for nested classes, not `package.Outer$Inner`); probing now done by
   `AvroParser.getTypeId()`, using context ClassLoader first.
   Also: `AvroParser.getSchema()` now returns schema set, instead of `null`)
+#920: (avro) Limit classes schema type ids may name for "untyped" values, using
+  databind `PolymorphicTypeValidator`
+  (NOTE: by default, for `java.lang.Object` and other "unsafe" base types (like
+  `Serializable`) only registered subtypes and types known to be safe are allowed:
+  for `Object` (and `Serializable`), others are read as "natural" types; for other
+  base types, they are handled as unknown type ids. Also applies to
+  `@JsonTypeInfo(use = Id.CLASS)` on properties of "unsafe" base types. So, for
+  example, "stringable" `java.net.URL` values read as `String`s if untyped.
+  Only default for `AvroMapper`: a plain `ObjectMapper` with `AvroFactory` needs
+  `setPolymorphicTypeValidator(AvroSubTypeValidator.instance)`.
+  Use `AvroSubTypeValidator.forTrustedSchemas()` for earlier behavior)
+ (reported by @secondseccve)
+ (fix by @cowtowncoder, w/ Claude code)
 
 2.23.1 (not yet released)
 
@@ -211,7 +224,7 @@ Active maintainers:
 
 No changes since 2.21
 
-2.21.9 (not yet released)
+2.21.9 (24-Nov-2026)
 
 #881: (protobuf) Known field after a skipped unknown field gets wrong wire type,
   state or token location
