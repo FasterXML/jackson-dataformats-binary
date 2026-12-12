@@ -254,6 +254,10 @@ No changes since 2.19.1
 #571: Unable to deserialize a pojo with IonStruct
  (reported, fix contributed by Josh C)
 
+2.18.13 (12-Dec-2026)
+
+No changes since 2.18.12
+
 2.18.12 (17-Oct-2026)
 
 #770: (smile) Async parser decodes short ASCII values split across input feeds
