@@ -16,6 +16,10 @@ implementations)
 
 3.4.0 (not yet released)
 
+#172: (avro) Add `AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING` for writing
+  single-object messages
+ (requested by @salt-tony)
+ (contributed by @fudianchn)
 #343: (avro) Support Avro "single-object encoding" decoding with
   `AvroReadFeature.READ_SINGLE_OBJECT_ENCODING`
  (reported by @birTiwana)
