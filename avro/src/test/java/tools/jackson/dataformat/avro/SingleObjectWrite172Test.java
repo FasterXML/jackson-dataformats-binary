@@ -81,21 +81,14 @@ public class SingleObjectWrite172Test extends AvroTestBase
         AvroSchema original = schema("{'type':'record','name':'Before','fields':[]}");
         AvroSchema renamed = schema(
                 "{'type':'record','name':'After','aliases':['Before'],'fields':[]}");
-        byte[] expected = apacheMessages(original, new GenericData.Record(original.getAvroSchema()));
+        byte[] expected = apacheMessages(original,
+                new GenericData.Record(original.getAvroSchema()));
         assertArrayEquals(expected, singleObjectWriter(original.withReaderSchema(renamed))
                 .writeValueAsBytes(Map.of()));
     }
 
     @Test
     public void encoderFlushRespectsTargetSettings() throws Exception {
-        class Output extends ByteArrayOutputStream {
-            int flushes;
-
-            @Override
-            public void flush() {
-                ++flushes;
-            }
-        }
         AvroSchema schema = schema("'int'");
         byte[] message = apacheMessages(schema, 7);
         for (boolean passFlush : List.of(false, true)) {
@@ -113,9 +106,29 @@ public class SingleObjectWrite172Test extends AvroTestBase
                 assertArrayEquals(message, out.toByteArray());
                 assertEquals(passFlush ? 1 : 0, out.flushes);
             }
-            if (!passFlush) {
+            assertEquals(passFlush ? 2 : 0, out.flushes);
+            assertEquals(0, out.closes);
+        }
+    }
+
+    @Test
+    public void flushUsesCurrentStreamFeature() throws Exception {
+        AvroSchema schema = schema("'int'");
+        ObjectWriter writer = singleObjectWriter(schema);
+        for (ObjectWriter configured : List.of(writer,
+                writer.without(AvroWriteFeature.AVRO_BUFFERING))) {
+            Output out = new Output();
+            try (AvroGenerator gen = (AvroGenerator) configured.createGenerator(out)) {
+                gen.writeNumber(7);
+                gen.configure(StreamWriteFeature.FLUSH_PASSED_TO_STREAM, false);
+                gen.flush();
+                assertArrayEquals(apacheMessages(schema, 7), out.toByteArray());
                 assertEquals(0, out.flushes);
+                gen.configure(StreamWriteFeature.FLUSH_PASSED_TO_STREAM, true);
+                gen.flush();
+                assertEquals(1, out.flushes);
             }
+            assertEquals(1, out.closes);
         }
     }
 
@@ -124,7 +137,7 @@ public class SingleObjectWrite172Test extends AvroTestBase
         AvroSchema union = schema("[{'type':'array','items':'int'},'int']");
         ByteArrayOutputStream expected = new ByteArrayOutputStream();
         expected.write(apacheMessages(union, List.of(1)));
-        expected.write(getMapper().writer(union).writeValueAsBytes(7));
+        expected.write(new byte[] { 2, 14 });
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (AvroGenerator gen = (AvroGenerator) getMapper().writer(union).createGenerator(out)) {
@@ -174,14 +187,65 @@ public class SingleObjectWrite172Test extends AvroTestBase
     }
 
     @Test
+    public void failedCloseDoesNotLeakPendingBytesToNextWriter() throws Exception {
+        ObjectWriter writer = newMapper().writer(RECORD)
+                .with(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        AvroGenerator gen = (AvroGenerator) writer.createGenerator(out);
+        gen.writeStartObject();
+        gen.writeArrayPropertyStart("ids");
+        gen.writeEndArray();
+        gen.writeEndObject();
+        gen.writeStartObject();
+        gen.writeName("ids");
+        assertThrows(StreamWriteException.class, gen::close);
+        byte[] afterClose = out.toByteArray();
+
+        byte[] next = writer.writeValueAsBytes(Map.of("ids", List.of(2)));
+        assertArrayEquals(afterClose, out.toByteArray());
+        GenericRecord expected = new GenericData.Record(RECORD.getAvroSchema());
+        expected.put("ids", List.of(2));
+        assertArrayEquals(apacheMessages(RECORD, expected), next);
+    }
+
+    @Test
+    public void switchingToFileOutputDoesNotAppendAnUnwrittenValue() throws Exception {
+        AvroSchema schema = schema("'null'");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (AvroGenerator gen = (AvroGenerator) singleObjectWriter(schema).createGenerator(out)) {
+            gen.writeNull();
+            gen.disable(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING);
+            gen.enable(AvroWriteFeature.AVRO_FILE_OUTPUT);
+        }
+        assertArrayEquals(apacheMessages(schema, (Object) null), out.toByteArray());
+    }
+
+    @Test
+    public void scalarAfterFormatSwitchUsesFileEncoding() throws Exception {
+        AvroSchema schema = schema("'int'");
+        byte[] first = apacheMessages(schema, 7);
+        Output out = new Output();
+        try (AvroGenerator gen = (AvroGenerator) singleObjectWriter(schema).createGenerator(out)) {
+            gen.writeNumber(7);
+            gen.disable(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING);
+            gen.enable(AvroWriteFeature.AVRO_FILE_OUTPUT);
+            gen.writeNumber(8);
+        }
+        assertEquals(1, out.closes);
+        assertEquals(8, readFileAfter(first, out.toByteArray()));
+    }
+
+    @Test
     public void pendingMessagePrecedesFileOutput() throws Exception {
         AvroSchema record = schema("{'type':'record','name':'Result',"
                 + "'fields':[{'name':'id','type':'int'}]}");
         GenericRecord datum = new GenericData.Record(record.getAvroSchema());
         datum.put("id", 7);
         byte[] first = apacheMessages(record, datum);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (AvroGenerator gen = (AvroGenerator) singleObjectWriter(record).createGenerator(out)) {
+        Output out = new Output();
+        ObjectWriter writer = singleObjectWriter(record)
+                .without(StreamWriteFeature.AUTO_CLOSE_TARGET);
+        try (AvroGenerator gen = (AvroGenerator) writer.createGenerator(out)) {
             gen.writeStartObject();
             gen.writeNumberProperty("id", 7);
             gen.writeEndObject();
@@ -191,14 +255,9 @@ public class SingleObjectWrite172Test extends AvroTestBase
             gen.writeNumberProperty("id", 8);
             gen.writeEndObject();
         }
-        byte[] bytes = out.toByteArray();
-        assertArrayEquals(first, Arrays.copyOf(bytes, first.length));
-        try (DataFileStream<GenericRecord> file = new DataFileStream<>(
-                new ByteArrayInputStream(bytes, first.length, bytes.length - first.length),
-                new GenericDatumReader<>())) {
-            assertEquals(8, file.next().get("id"));
-            assertFalse(file.hasNext());
-        }
+        assertEquals(0, out.closes);
+        GenericRecord result = (GenericRecord) readFileAfter(first, out.toByteArray());
+        assertEquals(8, result.get("id"));
     }
 
     @Test
@@ -221,6 +280,17 @@ public class SingleObjectWrite172Test extends AvroTestBase
         return getMapper().writer(schema).with(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING);
     }
 
+    private static Object readFileAfter(byte[] first, byte[] bytes) throws IOException {
+        assertArrayEquals(first, Arrays.copyOf(bytes, first.length));
+        try (DataFileStream<Object> file = new DataFileStream<>(
+                new ByteArrayInputStream(bytes, first.length, bytes.length - first.length),
+                new GenericDatumReader<>())) {
+            Object value = file.next();
+            assertFalse(file.hasNext());
+            return value;
+        }
+    }
+
     private static AvroSchema schema(String json) {
         return new AvroSchema(new Schema.Parser().parse(a2q(json)));
     }
@@ -233,5 +303,20 @@ public class SingleObjectWrite172Test extends AvroTestBase
             encoder.encode(value, out);
         }
         return out.toByteArray();
+    }
+
+    private static class Output extends ByteArrayOutputStream {
+        int flushes;
+        int closes;
+
+        @Override
+        public void flush() {
+            ++flushes;
+        }
+
+        @Override
+        public void close() {
+            ++closes;
+        }
     }
 }

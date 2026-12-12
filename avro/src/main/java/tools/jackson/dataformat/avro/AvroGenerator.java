@@ -46,8 +46,6 @@ public class AvroGenerator extends GeneratorBase
 
     protected final AvroSchema _rootSchema;
 
-    private boolean _singleObjectEncodingRequested;
-
     /*
     /**********************************************************************
     /* Output state
@@ -77,6 +75,8 @@ public class AvroGenerator extends GeneratorBase
      */
     protected boolean _complete;
 
+    private boolean _pendingSingleObject;
+
     /*
     /**********************************************************************
     /* Life-cycle
@@ -92,13 +92,11 @@ public class AvroGenerator extends GeneratorBase
     {
         super(writeCtxt, ioCtxt, streamWriteFeatures);
         _formatWriteFeatures = avroFeatures;
-        _singleObjectEncodingRequested = isEnabled(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING);
         _output = output;
         _streamWriteContext = AvroWriteContext.nullContext();
         _apacheCodecRecycler = apacheCodecRecycler;
         final boolean buffering = isEnabled(AvroWriteFeature.AVRO_BUFFERING);
-        OutputStream encoderOutput = isEnabled(StreamWriteFeature.FLUSH_PASSED_TO_STREAM)
-                ? output : new GuardedOutputStream(output);
+        OutputStream encoderOutput = new GuardedOutputStream(output);
         BinaryEncoder encoderToReuse = apacheCodecRecycler.acquireEncoder();
         _encoder = buffering
                 ? ENCODER_FACTORY.binaryEncoder(encoderOutput, encoderToReuse)
@@ -188,13 +186,13 @@ public class AvroGenerator extends GeneratorBase
 
     public AvroGenerator enable(AvroWriteFeature f) {
         _formatWriteFeatures |= f.getMask();
-        if (f == AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING) {
-            _singleObjectEncodingRequested = true;
-        }
         return this;
     }
 
     public AvroGenerator disable(AvroWriteFeature f) {
+        if (f == AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING && isEnabled(f)) {
+            _pendingSingleObject = _encoder != null && _encoder.bytesBuffered() > 0;
+        }
         _formatWriteFeatures &= ~f.getMask();
         return this;
     }
@@ -266,13 +264,20 @@ public class AvroGenerator extends GeneratorBase
     @Override
     public final void flush() {
         try {
-            if (_singleObjectEncodingRequested && _encoder != null) {
-                _encoder.flush();
-            } else if (isEnabled(StreamWriteFeature.FLUSH_PASSED_TO_STREAM)) {
-                _output.flush();
-            }
+            _flush(_pendingSingleObject
+                    || isEnabled(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING));
         } catch (IOException e) {
             throw _wrapIOFailure(e);
+        }
+    }
+
+    private void _flush(boolean flushEncoder) throws IOException {
+        if (flushEncoder && _encoder != null) {
+            _encoder.flush();
+            _pendingSingleObject = false;
+        }
+        if (isEnabled(StreamWriteFeature.FLUSH_PASSED_TO_STREAM)) {
+            _output.flush();
         }
     }
 
@@ -651,7 +656,9 @@ public class AvroGenerator extends GeneratorBase
             BinaryEncoder e = _encoder;
             if (e != null) {
                 _encoder = null;
-                recycler.release(e);
+                if (e.bytesBuffered() == 0) {
+                    recycler.release(e);
+                }
             }
             recycler.releaseToPool();
         }
@@ -674,6 +681,10 @@ public class AvroGenerator extends GeneratorBase
         if (_rootContext != null) {
             try {
                 _rootContext.complete();
+                if (!isEnabled(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING)
+                        && !isEnabled(AvroWriteFeature.AVRO_FILE_OUTPUT)) {
+                    _flush(true);
+                }
             } catch (IOException e) {
                 throw _wrapIOFailure(e);
             }

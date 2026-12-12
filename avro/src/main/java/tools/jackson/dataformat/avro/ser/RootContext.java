@@ -10,9 +10,9 @@ import org.apache.avro.file.DataFileWriter;
 import org.apache.avro.generic.GenericArray;
 import org.apache.avro.generic.GenericRecord;
 import org.apache.avro.io.BinaryEncoder;
-import org.apache.avro.io.DatumWriter;
 
 import tools.jackson.core.exc.StreamWriteException;
+import tools.jackson.core.io.GuardedOutputStream;
 import tools.jackson.dataformat.avro.AvroGenerator;
 import tools.jackson.dataformat.avro.AvroWriteFeature;
 
@@ -90,10 +90,12 @@ class RootContext
     @Override
     public void writeValue(Object value) throws IOException {
         if (_generator.isEnabled(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING)) {
-            _writeSingleObject(value);
-        } else {
-            _writer().write(value, _encoder);
+            _writeSingleObjectHeader();
+        } else if (_generator.isEnabled(AvroWriteFeature.AVRO_FILE_OUTPUT)) {
+            _writeFile(value);
+            return;
         }
+        _writer().write(value, _encoder);
     }
 
     @Override
@@ -106,7 +108,7 @@ class RootContext
         writeValue(null);
     }
 
-    private void _writeSingleObject(Object value) throws IOException {
+    private void _writeSingleObjectHeader() throws IOException {
         if (_generator.isEnabled(AvroWriteFeature.AVRO_FILE_OUTPUT)) {
             throw new StreamWriteException(_generator,
                     "WRITE_SINGLE_OBJECT_ENCODING cannot be combined with AVRO_FILE_OUTPUT");
@@ -117,38 +119,26 @@ class RootContext
                     .putLong(_generator.getSchema().getWriterFingerprint()).array();
         }
         _encoder.writeFixed(_singleObjectHeader);
-        _writer().write(value, _encoder);
     }
 
-    @SuppressWarnings("resource")
+    private void _writeFile(Object value) throws IOException {
+        if (_encoder.bytesBuffered() > 0) {
+            _encoder.flush();
+        }
+        OutputStream target = (OutputStream) _generator.streamWriteOutputTarget();
+        try (DataFileWriter<Object> file = new DataFileWriter<>(_writer())) {
+            file.create(_schema, new GuardedOutputStream(target));
+            file.append(value);
+        }
+    }
+
     @Override
     public void complete() throws IOException {
         final Object rootValue = _rootValue;
         _rootValue = null;
-
-        if (_generator.isEnabled(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING)) {
-            if (rootValue != null) {
-                _writeSingleObject(rootValue);
-            }
-            return;
-        }
-        if (_generator.isEnabled(AvroWriteFeature.AVRO_FILE_OUTPUT)) {
-            if (_encoder.bytesBuffered() > 0) {
-                _encoder.flush();
-            }
-            OutputStream outputStream = (OutputStream) _generator.streamWriteOutputTarget();
-            DatumWriter<Object> datumWriter = new NonBSGenericDatumWriter<>(_schema);
-            DataFileWriter<Object> dataFileWriter = new DataFileWriter<>(datumWriter);
-
-            dataFileWriter.create(_schema, outputStream);
-            dataFileWriter.append(rootValue);
-            dataFileWriter.close();
-            return;
-        }
         if (rootValue != null) {
-            _writer().write(rootValue, _encoder);
+            writeValue(rootValue);
         }
-        _encoder.flush();
     }
 
     @Override
