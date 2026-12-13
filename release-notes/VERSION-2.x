@@ -37,7 +37,7 @@ Active maintainers:
  (reported by @secondseccve)
  (fix by @cowtowncoder, w/ Claude code)
 
-2.23.1 (not yet released)
+2.23.1 (12-Dec-2026)
 
 #906: (avro) Do not initialize class named by Avro schema when resolving its full name;
   also skip nested-class probing for schema namespaces with more than 32 dots
