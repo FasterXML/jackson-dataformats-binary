@@ -37,7 +37,7 @@ Active maintainers:
  (reported by @secondseccve)
  (fix by @cowtowncoder, w/ Claude code)
 
-2.23.1 (not yet released)
+2.23.1 (12-Dec-2026)
 
 #906: (avro) Do not initialize class named by Avro schema when resolving its full name;
   also skip nested-class probing for schema namespaces with more than 32 dots
@@ -223,6 +223,10 @@ Active maintainers:
 2.22.0 (31-May-2026)
 
 No changes since 2.21
+
+2.21.10 (12-Dec-2026)
+
+No changes since 2.21.9
 
 2.21.9 (24-Nov-2026)
 
@@ -463,6 +467,10 @@ No changes since 2.19.1
  (contributed by Manuel S)
 #571: Unable to deserialize a pojo with IonStruct
  (reported, fix contributed by Josh C)
+
+2.18.13 (12-Dec-2026)
+
+No changes since 2.18.12
 
 2.18.12 (17-Oct-2026)
 
