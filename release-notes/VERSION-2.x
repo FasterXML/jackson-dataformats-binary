@@ -201,6 +201,10 @@ Active maintainers:
 
 No changes since 2.21
 
+2.21.10 (12-Dec-2026)
+
+No changes since 2.21.9
+
 2.21.9 (24-Nov-2026)
 
 #881: (protobuf) Known field after a skipped unknown field gets wrong wire type,
