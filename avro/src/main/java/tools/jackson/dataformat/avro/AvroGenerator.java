@@ -12,6 +12,7 @@ import org.apache.avro.io.EncoderFactory;
 
 import tools.jackson.core.*;
 import tools.jackson.core.base.GeneratorBase;
+import tools.jackson.core.io.GuardedOutputStream;
 import tools.jackson.core.io.IOContext;
 import tools.jackson.core.util.JacksonFeatureSet;
 import tools.jackson.dataformat.avro.apacheimpl.ApacheCodecRecycler;
@@ -74,6 +75,8 @@ public class AvroGenerator extends GeneratorBase
      */
     protected boolean _complete;
 
+    private boolean _pendingSingleObject;
+
     /*
     /**********************************************************************
     /* Life-cycle
@@ -93,10 +96,11 @@ public class AvroGenerator extends GeneratorBase
         _streamWriteContext = AvroWriteContext.nullContext();
         _apacheCodecRecycler = apacheCodecRecycler;
         final boolean buffering = isEnabled(AvroWriteFeature.AVRO_BUFFERING);
+        OutputStream encoderOutput = new GuardedOutputStream(output);
         BinaryEncoder encoderToReuse = apacheCodecRecycler.acquireEncoder();
         _encoder = buffering
-                ? ENCODER_FACTORY.binaryEncoder(output, encoderToReuse)
-                : ENCODER_FACTORY.directBinaryEncoder(output, encoderToReuse);
+                ? ENCODER_FACTORY.binaryEncoder(encoderOutput, encoderToReuse)
+                : ENCODER_FACTORY.directBinaryEncoder(encoderOutput, encoderToReuse);
         _rootSchema = Objects.requireNonNull(schema, "Can not pass `null` 'schema'");
         // start with temporary root...
         _streamWriteContext = _rootContext = AvroWriteContext.createRootContext(this,
@@ -186,6 +190,9 @@ public class AvroGenerator extends GeneratorBase
     }
 
     public AvroGenerator disable(AvroWriteFeature f) {
+        if (f == AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING && isEnabled(f)) {
+            _pendingSingleObject = _encoder != null && _encoder.bytesBuffered() > 0;
+        }
         _formatWriteFeatures &= ~f.getMask();
         return this;
     }
@@ -256,17 +263,39 @@ public class AvroGenerator extends GeneratorBase
 
     @Override
     public final void flush() {
+        try {
+            _flush(_pendingSingleObject
+                    || isEnabled(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING));
+        } catch (IOException e) {
+            throw _wrapIOFailure(e);
+        }
+    }
+
+    private void _flush(boolean flushEncoder) throws IOException {
+        if (flushEncoder && _encoder != null) {
+            _encoder.flush();
+            _pendingSingleObject = false;
+        }
         if (isEnabled(StreamWriteFeature.FLUSH_PASSED_TO_STREAM)) {
-            try {
-                _output.flush();
-            } catch (IOException e) {
-                throw _wrapIOFailure(e);
-            }
+            _output.flush();
         }
     }
 
     @Override
     protected void _closeInput() throws IOException
+    {
+        boolean closeTarget = _ioContext.isResourceManaged()
+                || isEnabled(StreamWriteFeature.AUTO_CLOSE_TARGET);
+        try (OutputStream ownedTarget = closeTarget ? _output : null) {
+            _finishContent();
+            if (ownedTarget == null && _output != null
+                    && isEnabled(StreamWriteFeature.FLUSH_PASSED_TO_STREAM)) {
+                _output.flush();
+            }
+        }
+    }
+
+    private void _finishContent() throws IOException
     {
         if (isEnabled(StreamWriteFeature.AUTO_CLOSE_CONTENT)) {
             AvroWriteContext ctxt;
@@ -296,13 +325,8 @@ public class AvroGenerator extends GeneratorBase
                         e);
             }
         }
-        if (_output != null) {
-            if (_ioContext.isResourceManaged() || isEnabled(StreamWriteFeature.AUTO_CLOSE_TARGET)) {
-                _output.close();
-            } else  if (isEnabled(StreamWriteFeature.FLUSH_PASSED_TO_STREAM)) {
-                // If we can't close it, we should at least flush
-                _output.flush();
-            }
+        if (_encoder.bytesBuffered() > 0) {
+            _encoder.flush();
         }
     }
 
@@ -632,7 +656,9 @@ public class AvroGenerator extends GeneratorBase
             BinaryEncoder e = _encoder;
             if (e != null) {
                 _encoder = null;
-                recycler.release(e);
+                if (e.bytesBuffered() == 0) {
+                    recycler.release(e);
+                }
             }
             recycler.releaseToPool();
         }
@@ -655,6 +681,10 @@ public class AvroGenerator extends GeneratorBase
         if (_rootContext != null) {
             try {
                 _rootContext.complete();
+                if (!isEnabled(AvroWriteFeature.WRITE_SINGLE_OBJECT_ENCODING)
+                        && !isEnabled(AvroWriteFeature.AVRO_FILE_OUTPUT)) {
+                    _flush(true);
+                }
             } catch (IOException e) {
                 throw _wrapIOFailure(e);
             }
