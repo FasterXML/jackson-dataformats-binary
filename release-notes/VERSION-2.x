@@ -20,6 +20,9 @@ No changes since 2.21.9
 
 2.21.9 (24-Nov-2026)
 
+#339: (avro) `SequenceWriter` with `AVRO_FILE_OUTPUT` wrote a new container per
+  root value, so the second record failed with "Invalid sync"
+ (contributed by @arimu1)
 #881: (protobuf) Known field after a skipped unknown field gets wrong wire type,
   state or token location
  (fix by @cowtowncoder, w/ Claude code)
