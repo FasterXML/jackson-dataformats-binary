@@ -517,3 +517,14 @@ Dhanraj E (@Dhanu-dynamic)
 * Contributed #939: (ion) Support `StreamReadConstraints.maxStringLength` and
   `maxNameLength` in Ion parser (partial fix for #358)
  (2.21.11)
+
+Will Soto (@willsoto)
+
+* Reported #339: (avro) Invalid Avro file produced using `SequenceWriter`
+ (2.21.11)
+
+dev_Hakaze (@arimu1)
+
+* Contributed fix for #339: (avro) `AVRO_FILE_OUTPUT` with `SequenceWriter`
+  wrote a new container per root value
+ (2.21.11)

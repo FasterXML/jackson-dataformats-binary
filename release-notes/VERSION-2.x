@@ -16,6 +16,9 @@ Active maintainers:
 
 2.21.11 (not yet released)
 
+#339: (avro) `SequenceWriter` with `AVRO_FILE_OUTPUT` wrote a new container per
+  root value, so the second record failed with "Invalid sync"
+ (contributed by @arimu1)
 #939: (ion) Support `StreamReadConstraints.maxStringLength` and `maxNameLength`
   in Ion parser
   (partial fix for #358)
