@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import com.amazon.ion.IonReader;
 import com.amazon.ion.IonSystem;
@@ -221,8 +222,8 @@ public class LongTextIonReadTest
         }
     }
 
-    private void _verifyFails(String message, ThrowingRead read) {
-        final StreamConstraintsException e = assertThrows(StreamConstraintsException.class, read::read);
+    private void _verifyFails(String message, Executable read) {
+        final StreamConstraintsException e = assertThrows(StreamConstraintsException.class, read);
         assertTrue(e.getMessage().contains(message), "Unexpected message: " + e.getMessage());
     }
 
@@ -270,9 +271,5 @@ public class LongTextIonReadTest
             sb.append((char) ('a' + sb.length() % 26));
         }
         return sb.toString();
-    }
-
-    private interface ThrowingRead {
-        void read() throws Exception;
     }
 }

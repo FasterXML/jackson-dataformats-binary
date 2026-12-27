@@ -698,10 +698,7 @@ public class IonParser
     private void _copyNameAndAnnotations(IonWriter writer) throws IOException {
         if (writer.isInStruct()) {
             final SymbolToken name = _reader.getFieldNameSymbol();
-            final String text = name.getText();
-            if (text != null) { // null if text of Symbol not known
-                _streamReadConstraints.validateNameLength(text.length());
-            }
+            _validateNameLength(name.getText());
             writer.setFieldNameSymbol(name);
         }
         writer.setTypeAnnotationSymbols(_reader.getTypeAnnotationSymbols());
@@ -711,20 +708,29 @@ public class IonParser
     private void _copyScalarValue(IonWriter writer, IonType type) throws IOException {
         if (type == IonType.STRING) {
             final String text = _reader.stringValue();
-            if (text != null) { // null for `null.string`
-                _streamReadConstraints.validateStringLength(text.length());
-            }
+            _validateStringLength(text);
             writer.writeString(text);
         } else if (type == IonType.SYMBOL) {
             // null for `null.symbol`, but also for corrupt Symbol [dataformats-binary#818]
             final SymbolToken symbol = _reader.symbolValue();
-            final String text = (symbol == null) ? null : symbol.getText();
-            if (text != null) { // null if text of Symbol not known
-                _streamReadConstraints.validateStringLength(text.length());
-            }
+            _validateStringLength((symbol == null) ? null : symbol.getText());
             writer.writeSymbolToken(symbol);
         } else {
             writer.writeValue(_reader);
+        }
+    }
+
+    // `null` if there is no name, or if text of Symbol not known
+    private void _validateNameLength(String name) throws IOException {
+        if (name != null) {
+            _streamReadConstraints.validateNameLength(name.length());
+        }
+    }
+
+    // `null` for Ion null values, or if text of Symbol not known
+    private void _validateStringLength(String text) throws IOException {
+        if (text != null) {
+            _streamReadConstraints.validateStringLength(text.length());
         }
     }
 
@@ -871,9 +877,7 @@ public class IonParser
             return _reportCorruptContent(e);
         }
         // [dataformats-binary#358]: verify maximum name length
-        if (name != null) {
-            _streamReadConstraints.validateNameLength(name.length());
-        }
+        _validateNameLength(name);
         _parsingContext.setCurrentName(name);
         JsonToken t = _tokenFromType(type);
         // and return either field name first
