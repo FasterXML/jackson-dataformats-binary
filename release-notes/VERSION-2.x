@@ -37,6 +37,14 @@ Active maintainers:
  (reported by @secondseccve)
  (fix by @cowtowncoder, w/ Claude code)
 
+2.23.2 (not yet released)
+
+#939: (ion) Support `StreamReadConstraints.maxStringLength` and `maxNameLength`
+  in Ion parser
+  (partial fix for #358)
+ (reported by @pjfanning)
+ (contributed by @namespaceMarcello, w/ Claude code)
+
 2.23.1 (12-Dec-2026)
 
 #906: (avro) Do not initialize class named by Avro schema when resolving its full name;
@@ -223,6 +231,14 @@ Active maintainers:
 2.22.0 (31-May-2026)
 
 No changes since 2.21
+
+2.21.11 (not yet released)
+
+#939: (ion) Support `StreamReadConstraints.maxStringLength` and `maxNameLength`
+  in Ion parser
+  (partial fix for #358)
+ (reported by @pjfanning)
+ (contributed by @namespaceMarcello, w/ Claude code)
 
 2.21.10 (12-Dec-2026)
 

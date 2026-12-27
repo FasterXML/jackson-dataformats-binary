@@ -502,6 +502,9 @@ PJ Fanning (@pjfanning)
  (2.23.0)
 * Fixed #869: (smile) Wrong cached property name returned for names containing 0xFF bytes
  (2.23.0)
+* Reported #358, leading to #939: (ion) Support `StreamReadConstraints.maxStringLength`
+  and `maxNameLength` in Ion parser
+ (2.21.11)
 
 DongNyoung Lee (@Dongnyoung)
 
@@ -535,3 +538,9 @@ Dhanraj E (@Dhanu-dynamic)
 
 * Reported #920: (avro) Limit classes schema type ids may name for "untyped" values
  (2.24.0)
+
+@namespaceMarcello
+
+* Contributed #939: (ion) Support `StreamReadConstraints.maxStringLength` and
+  `maxNameLength` in Ion parser (partial fix for #358)
+ (2.21.11)

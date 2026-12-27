@@ -6,11 +6,18 @@ import java.util.Map;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 
+import com.amazon.ion.IonSystem;
+import com.amazon.ion.IonValue;
+import com.amazon.ion.system.IonSystemBuilder;
+
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.core.exc.StreamReadException;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.dataformat.ion.IonFactory;
 import tools.jackson.dataformat.ion.IonObjectMapper;
+import tools.jackson.dataformat.ion.ionvalue.IonValueModule;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,6 +75,42 @@ public class IonFuzzNullSymbolTextTest
     public void readStringFromSymbolWithoutText() throws Exception {
         _verifyReadFails(DOC_1, String.class);
         _verifyReadFails(DOC_2, String.class);
+    }
+
+    // [dataformats-binary#358]: exposed as `null.symbol` when read as `IonValue`
+    @Test
+    public void readIonValueFromSymbolWithoutText() throws Exception {
+        final IonSystem ionSystem = IonSystemBuilder.standard().build();
+        final ObjectMapper mapper = _ionValueMapper(ionSystem);
+        for (byte[] doc : new byte[][] { DOC_1, DOC_2 }) {
+            assertEquals(ionSystem.newNullSymbol(), mapper.readValue(doc, IonValue.class));
+        }
+    }
+
+    // [dataformats-binary#358]: field name Symbol id that overflows `int`
+    @Test
+    public void readIonValueWithCorruptFieldName() throws Exception {
+        final byte[] doc = {
+                (byte) 0xE0, 1, 0, (byte) 0xEA, // binary version marker
+                (byte) 0xD7, // Struct, 7 bytes
+                0x08, 0, 0, 0, (byte) 0x85, // field name Symbol id (VarUInt)
+                0x21, 1 // int value 1
+        };
+        final ObjectMapper mapper = _ionValueMapper(IonSystemBuilder.standard().build());
+        try {
+            mapper.readValue(doc, IonValue.class);
+            fail("Should not pass (invalid content)");
+        } catch (StreamReadException e) {
+            assertThat(e.getMessage(), Matchers.containsString("Corrupt content to decode"));
+        }
+    }
+
+    private ObjectMapper _ionValueMapper(IonSystem ionSystem) {
+        return IonObjectMapper.builder(IonFactory.builderForTextualWriters().ionSystem(ionSystem).build())
+                .addModule(new IonValueModule())
+                // Documents have invalid content after the (first) value
+                .disable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .build();
     }
 
     private void _verifyReadFails(byte[] doc, Class<?> type) throws Exception {
