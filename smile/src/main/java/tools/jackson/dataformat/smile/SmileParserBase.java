@@ -465,6 +465,20 @@ public abstract class SmileParserBase extends ParserMinimalBase
     @Override
     public final Number getNumberValue() throws JacksonException
     {
+        final Number n = _getNumberValue();
+        // [dataformats-binary#940]: limit scale of exposed `BigDecimal`s
+        return (n instanceof BigDecimal bd) ? _validateBigDecimalScale(bd) : n;
+    }
+
+    /**
+     * Accessor for number value without checking scale of {@link BigDecimal}s:
+     * for internal use where value itself is not exposed to caller, such as
+     * {@link #getString()}.
+     *
+     * @since 3.4
+     */
+    protected final Number _getNumberValue() throws JacksonException
+    {
         if (_numTypesValid == NR_UNKNOWN) {
             _parseNumericValue(); // will also check event type
         }
@@ -608,7 +622,7 @@ public abstract class SmileParserBase extends ParserMinimalBase
                 convertNumberToBigDecimal();
             }
         }
-        return _numberBigDecimal;
+        return _validateBigDecimalScale(_numberBigDecimal);
     }
 
     /*
@@ -753,14 +767,15 @@ public abstract class SmileParserBase extends ParserMinimalBase
     {
         // Note: this MUST start with more accurate representations, since we don't know which
         //  value is the original one (others get generated when requested)
-        if ((_numTypesValid & NR_DOUBLE) != 0) {
-            // 15-Dec-2023, tatu: Should NOT try to use String representation
-            //    since we already have decoded into double
-            _numberBigDecimal = new BigDecimal(_numberDouble);
-        } else if ((_numTypesValid &  NR_FLOAT) != 0) {
-            // 15-Dec-2023, tatu: Should NOT try to use String representation
-            //    since we already have decoded into float
-            _numberBigDecimal = new BigDecimal(_numberFloat);
+        // (for integral tokens, `double`/`float` can only be derived values)
+        final boolean fp = (_currToken == JsonToken.VALUE_NUMBER_FLOAT);
+        if (fp && (_numTypesValid & NR_DOUBLE) != 0) {
+            // [dataformats-binary#940]: use shortest decimal representation (as CBOR does),
+            // not exact binary expansion which may have scale of up to 1074
+            _numberBigDecimal = BigDecimal.valueOf(_numberDouble);
+        } else if (fp && (_numTypesValid & NR_FLOAT) != 0) {
+            // NOTE: `BigDecimal.valueOf()` would widen to `double`, adding digits
+            _numberBigDecimal = new BigDecimal(Float.toString(_numberFloat));
         } else if ((_numTypesValid & NR_BIGINT) != 0) {
             _numberBigDecimal = new BigDecimal(_numberBigInt);
         } else if ((_numTypesValid & NR_LONG) != 0) {

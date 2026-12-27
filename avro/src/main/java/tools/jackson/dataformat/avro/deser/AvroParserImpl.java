@@ -264,6 +264,20 @@ public abstract class AvroParserImpl
     @Override
     public final Number getNumberValue() throws JacksonException
     {
+        final Number n = _getNumberValue();
+        // [dataformats-binary#940]: limit scale of exposed `BigDecimal`s
+        return (n instanceof BigDecimal bd) ? _validateBigDecimalScale(bd) : n;
+    }
+
+    /**
+     * Accessor for number value without checking scale of {@link BigDecimal}s:
+     * for internal use where value itself is not exposed to caller, such as
+     * {@link #getString()}.
+     *
+     * @since 3.4
+     */
+    protected final Number _getNumberValue() throws JacksonException
+    {
         if (_numTypesValid == NR_UNKNOWN) {
             _checkNumericValue(); // will also check event type
         }
@@ -522,12 +536,15 @@ public abstract class AvroParserImpl
     {
         // Note: this MUST start with more accurate representations, since we don't know which
         //  value is the original one (others get generated when requested)
-        if ((_numTypesValid & NR_DOUBLE) != 0) {
-            // 05-Apt-2017, tatu: Unlike with textual formats, we never have textual
-            //    representation to work with here
-            _numberBigDecimal = new BigDecimal(_numberDouble);
-        } else if ((_numTypesValid & NR_FLOAT) != 0) {
-            _numberBigDecimal = new BigDecimal(_numberFloat);
+        // (for integral tokens, `double`/`float` can only be derived values)
+        final boolean fp = (_currToken == JsonToken.VALUE_NUMBER_FLOAT);
+        if (fp && (_numTypesValid & NR_DOUBLE) != 0) {
+            // [dataformats-binary#940]: use shortest decimal representation (as CBOR does),
+            // not exact binary expansion which may have scale of up to 1074
+            _numberBigDecimal = BigDecimal.valueOf(_numberDouble);
+        } else if (fp && (_numTypesValid & NR_FLOAT) != 0) {
+            // NOTE: `BigDecimal.valueOf()` would widen to `double`, adding digits
+            _numberBigDecimal = new BigDecimal(Float.toString(_numberFloat));
         } else if ((_numTypesValid & NR_BIGINT) != 0) {
             _numberBigDecimal = new BigDecimal(_numberBigInt);
         } else if ((_numTypesValid & NR_LONG) != 0) {
