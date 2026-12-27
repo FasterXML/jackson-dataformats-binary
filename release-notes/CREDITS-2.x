@@ -486,6 +486,9 @@ PJ Fanning (@pjfanning)
  (2.21.7)
 * Fixed #816: (avro) `UnionReader.nextToken()` does not validate union index
  (2.21.8)
+* Reported #358, leading to #939: (ion) Support `StreamReadConstraints.maxStringLength`
+  and `maxNameLength` in Ion parser
+ (2.21.11)
 
 Dhanraj E (@Dhanu-dynamic)
 
@@ -508,3 +511,9 @@ Dhanraj E (@Dhanu-dynamic)
 * Contributed #912: (cbor) Do not read 32-bit lengths of 2^31 or more as
   indefinite length
  (2.21.9)
+
+@namespaceMarcello
+
+* Contributed #939: (ion) Support `StreamReadConstraints.maxStringLength` and
+  `maxNameLength` in Ion parser (partial fix for #358)
+ (2.21.11)
