@@ -85,6 +85,24 @@ public class IonFuzzNullSymbolTextTest
         }
     }
 
+    // [dataformats-binary#358]: field name Symbol id that overflows `int`
+    @Test
+    public void readIonValueWithCorruptFieldName() throws Exception {
+        final byte[] doc = {
+                (byte) 0xE0, 1, 0, (byte) 0xEA, // binary version marker
+                (byte) 0xD7, // Struct, 7 bytes
+                0x08, 0, 0, 0, (byte) 0x85, // field name Symbol id (VarUInt)
+                0x21, 1 // int value 1
+        };
+        final ObjectMapper mapper = new IonValueMapper(IonSystemBuilder.standard().build());
+        try {
+            mapper.readValue(doc, IonValue.class);
+            fail("Should not pass (invalid content)");
+        } catch (StreamReadException e) {
+            assertThat(e.getMessage(), Matchers.containsString("Corrupt content to decode"));
+        }
+    }
+
     private void _verifyReadFails(byte[] doc, Class<?> type) throws Exception {
         try {
             ION_MAPPER.readValue(doc, type);

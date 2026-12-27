@@ -698,6 +698,11 @@ public class IonParser
     private void _copyNameAndAnnotations(IonWriter writer) throws IOException {
         if (writer.isInStruct()) {
             final SymbolToken name = _reader.getFieldNameSymbol();
+            // Should not be null within Struct, but is for some corrupt Symbol ids
+            if (name == null) {
+                throw _constructError(
+"Corrupt content to decode; underlying `IonReader` returned `null` field name within Struct");
+            }
             _validateNameLength(name.getText());
             writer.setFieldNameSymbol(name);
         }
