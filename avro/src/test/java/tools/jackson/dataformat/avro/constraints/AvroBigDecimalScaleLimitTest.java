@@ -56,6 +56,45 @@ public class AvroBigDecimalScaleLimitTest extends AvroTestBase
         }
     }
 
+    // Conversion from binary floating-point must not produce excessive scale
+    @Test
+    public void convertedWithinLimit() throws Exception
+    {
+        for (Number value : new Number[] { 0.1, 1.0e-20, 0.1f, 1.0e-30f }) {
+            final AvroSchema schema = MAPPER.schemaFrom("""
+                    {"type":"record","name":"D","fields":[{"name":"v","type":"%s"}]}
+                    """.formatted((value instanceof Float) ? "float" : "double"));
+            final byte[] doc = MAPPER.writer(schema).writeValueAsBytes(Map.of("v", value));
+            for (AvroMapper mapper : LIMITED_MAPPERS) {
+                try (JsonParser p = mapper.reader().with(schema).createParser(doc)) {
+                    assertEquals(JsonToken.START_OBJECT, p.nextToken());
+                    assertEquals(JsonToken.PROPERTY_NAME, p.nextToken());
+                    assertEquals(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
+                    assertEquals(new BigDecimal(value.toString()), p.getDecimalValue());
+                }
+            }
+        }
+    }
+
+    // Integral values to be converted from original, not derived `double`
+    @Test
+    public void integralConvertedAfterDoubleAccess() throws Exception
+    {
+        final AvroSchema schema = MAPPER.schemaFrom("""
+                {"type":"record","name":"D","fields":[{"name":"v","type":"long"}]}
+                """);
+        for (long value : new long[] { 255L, Long.MAX_VALUE }) {
+            final byte[] doc = MAPPER.writer(schema).writeValueAsBytes(Map.of("v", value));
+            try (JsonParser p = MAPPER.reader().with(schema).createParser(doc)) {
+                assertEquals(JsonToken.START_OBJECT, p.nextToken());
+                assertEquals(JsonToken.PROPERTY_NAME, p.nextToken());
+                assertEquals(JsonToken.VALUE_NUMBER_INT, p.nextToken());
+                assertEquals((double) value, p.getDoubleValue());
+                assertEquals(BigDecimal.valueOf(value), p.getDecimalValue());
+            }
+        }
+    }
+
     private void _verify(AvroMapper mapper, BigDecimal value, boolean overLimit)
         throws Exception
     {

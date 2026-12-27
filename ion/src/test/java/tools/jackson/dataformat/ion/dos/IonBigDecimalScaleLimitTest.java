@@ -45,23 +45,13 @@ public class IonBigDecimalScaleLimitTest
     @Test
     public void unlimitedByDefault() throws Exception
     {
-        for (BigDecimal value : OVER_LIMIT) {
-            try (JsonParser p = MAPPER.createParser(MAPPER.writeValueAsBytes(value))) {
-                assertEquals(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
-                _verifyWithinLimit(p, value);
-            }
-        }
+        _verifyAllWithinLimit(MAPPER, OVER_LIMIT);
     }
 
     @Test
     public void withinLimit() throws Exception
     {
-        for (BigDecimal value : WITHIN_LIMIT) {
-            try (JsonParser p = LIMITED_MAPPER.createParser(MAPPER.writeValueAsBytes(value))) {
-                assertEquals(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
-                _verifyWithinLimit(p, value);
-            }
-        }
+        _verifyAllWithinLimit(LIMITED_MAPPER, WITHIN_LIMIT);
     }
 
     @Test
@@ -87,6 +77,16 @@ public class IonBigDecimalScaleLimitTest
                 assertEquals(JsonToken.VALUE_NUMBER_INT, p.nextToken());
                 assertEquals(42, p.getIntValue());
                 assertEquals(JsonToken.END_ARRAY, p.nextToken());
+            }
+        }
+    }
+
+    private void _verifyAllWithinLimit(IonObjectMapper mapper, BigDecimal[] values) throws Exception
+    {
+        for (BigDecimal value : values) {
+            try (JsonParser p = mapper.createParser(MAPPER.writeValueAsBytes(value))) {
+                assertEquals(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
+                _verifyWithinLimit(p, value);
             }
         }
     }

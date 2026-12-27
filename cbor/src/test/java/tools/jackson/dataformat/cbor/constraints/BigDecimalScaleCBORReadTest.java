@@ -44,23 +44,13 @@ public class BigDecimalScaleCBORReadTest extends CBORTestBase
     @Test
     public void unlimitedByDefault() throws Exception
     {
-        for (BigDecimal value : OVER_LIMIT) {
-            try (JsonParser p = MAPPER.createParser(MAPPER.writeValueAsBytes(value))) {
-                assertEquals(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
-                _verifyWithinLimit(p, value);
-            }
-        }
+        _verifyAllWithinLimit(MAPPER, OVER_LIMIT);
     }
 
     @Test
     public void withinLimit() throws Exception
     {
-        for (BigDecimal value : WITHIN_LIMIT) {
-            try (JsonParser p = LIMITED_MAPPER.createParser(MAPPER.writeValueAsBytes(value))) {
-                assertEquals(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
-                _verifyWithinLimit(p, value);
-            }
-        }
+        _verifyAllWithinLimit(LIMITED_MAPPER, WITHIN_LIMIT);
     }
 
     @Test
@@ -90,6 +80,16 @@ public class BigDecimalScaleCBORReadTest extends CBORTestBase
         }
     }
 
+    private void _verifyAllWithinLimit(CBORMapper mapper, BigDecimal[] values) throws Exception
+    {
+        for (BigDecimal value : values) {
+            try (JsonParser p = mapper.createParser(MAPPER.writeValueAsBytes(value))) {
+                assertEquals(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
+                _verifyWithinLimit(p, value);
+            }
+        }
+    }
+
     private void _verifyWithinLimit(JsonParser p, BigDecimal value)
     {
         assertEquals(value, p.getNumberValue());
@@ -98,7 +98,7 @@ public class BigDecimalScaleCBORReadTest extends CBORTestBase
         assertEquals(value, p.getDecimalValue());
     }
 
-    private void _verifyOverLimit(JsonParser p, BigDecimal value)
+    private void _verifyOverLimit(JsonParser p, BigDecimal value) throws Exception
     {
         _verifyScaleTooBig(p::getNumberValue, value);
         _verifyScaleTooBig(p::getNumberValueExact, value);
@@ -107,10 +107,8 @@ public class BigDecimalScaleCBORReadTest extends CBORTestBase
 
         // But no failure if `BigDecimal` not exposed
         final String str = value.toString();
-        assertEquals(str, p.getString());
+        assertEquals(str, getAndVerifyText(p));
         assertEquals(str, p.getValueAsString());
-        assertEquals(str, new String(p.getStringCharacters(),
-                p.getStringOffset(), p.getStringLength()));
         assertEquals(value.doubleValue(), p.getDoubleValue());
         // nor does access as other type remove the limit
         _verifyScaleTooBig(p::getDecimalValue, value);

@@ -470,10 +470,7 @@ public class IonParser
     {
         final Number n = _getNumberValue();
         // [dataformats-binary#940]: limit scale of exposed `BigDecimal`s
-        if (n instanceof BigDecimal bd) {
-            _validateBigDecimalScale(bd);
-        }
-        return n;
+        return (n instanceof BigDecimal bd) ? _validateBigDecimalScale(bd) : n;
     }
 
     /**

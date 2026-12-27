@@ -46,23 +46,13 @@ public class BigDecimalScaleSmileReadTest extends AsyncTestBase
     @Test
     public void unlimitedByDefault() throws Exception
     {
-        for (BigDecimal value : OVER_LIMIT) {
-            try (JsonParser p = MAPPER.createParser(MAPPER.writeValueAsBytes(value))) {
-                assertEquals(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
-                _verifyWithinLimit(p, value);
-            }
-        }
+        _verifyAllWithinLimit(MAPPER, OVER_LIMIT);
     }
 
     @Test
     public void withinLimit() throws Exception
     {
-        for (BigDecimal value : WITHIN_LIMIT) {
-            try (JsonParser p = LIMITED_MAPPER.createParser(MAPPER.writeValueAsBytes(value))) {
-                assertEquals(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
-                _verifyWithinLimit(p, value);
-            }
-        }
+        _verifyAllWithinLimit(LIMITED_MAPPER, WITHIN_LIMIT);
     }
 
     @Test
@@ -114,6 +104,47 @@ public class BigDecimalScaleSmileReadTest extends AsyncTestBase
         }
     }
 
+    // Conversion from binary floating-point must not produce excessive scale
+    @Test
+    public void convertedWithinLimit() throws Exception
+    {
+        for (Number value : new Number[] { 0.1, 1.0e-20, 0.1f, 1.0e-30f }) {
+            final byte[] doc = MAPPER.writeValueAsBytes(value);
+            final BigDecimal exp = new BigDecimal(value.toString());
+            try (JsonParser p = LIMITED_MAPPER.createParser(doc)) {
+                assertEquals(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
+                assertEquals(exp, p.getDecimalValue());
+            }
+            AsyncReaderWrapper r = asyncForBytes(LIMITED_MAPPER, 1, doc, 0);
+            assertEquals(JsonToken.VALUE_NUMBER_FLOAT, r.nextToken());
+            assertEquals(exp, r.parser().getDecimalValue());
+            r.close();
+        }
+    }
+
+    // Integral values to be converted from original, not derived `double`
+    @Test
+    public void integralConvertedAfterDoubleAccess() throws Exception
+    {
+        for (long value : new long[] { 255L, Long.MAX_VALUE }) {
+            try (JsonParser p = MAPPER.createParser(MAPPER.writeValueAsBytes(value))) {
+                assertEquals(JsonToken.VALUE_NUMBER_INT, p.nextToken());
+                assertEquals((double) value, p.getDoubleValue());
+                assertEquals(BigDecimal.valueOf(value), p.getDecimalValue());
+            }
+        }
+    }
+
+    private void _verifyAllWithinLimit(SmileMapper mapper, BigDecimal[] values) throws Exception
+    {
+        for (BigDecimal value : values) {
+            try (JsonParser p = mapper.createParser(MAPPER.writeValueAsBytes(value))) {
+                assertEquals(JsonToken.VALUE_NUMBER_FLOAT, p.nextToken());
+                _verifyWithinLimit(p, value);
+            }
+        }
+    }
+
     private void _verifyWithinLimit(JsonParser p, BigDecimal value)
     {
         assertEquals(value, p.getNumberValue());
@@ -122,7 +153,7 @@ public class BigDecimalScaleSmileReadTest extends AsyncTestBase
         assertEquals(value, p.getDecimalValue());
     }
 
-    private void _verifyOverLimit(JsonParser p, BigDecimal value)
+    private void _verifyOverLimit(JsonParser p, BigDecimal value) throws Exception
     {
         _verifyScaleTooBig(p::getNumberValue, value);
         _verifyScaleTooBig(p::getNumberValueExact, value);
@@ -131,10 +162,8 @@ public class BigDecimalScaleSmileReadTest extends AsyncTestBase
 
         // But no failure if `BigDecimal` not exposed
         final String str = value.toString();
-        assertEquals(str, p.getString());
+        assertEquals(str, getAndVerifyText(p));
         assertEquals(str, p.getValueAsString());
-        assertEquals(str, new String(p.getStringCharacters(),
-                p.getStringOffset(), p.getStringLength()));
         assertEquals(value.doubleValue(), p.getDoubleValue());
         // nor does access as other type remove the limit
         _verifyScaleTooBig(p::getDecimalValue, value);
