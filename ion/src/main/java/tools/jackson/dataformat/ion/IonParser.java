@@ -224,7 +224,7 @@ public class IonParser
                 return str;
             case VALUE_NUMBER_INT:
             case VALUE_NUMBER_FLOAT:
-                Number n = getNumberValue();
+                Number n = _getNumberValue();
                 return (n == null) ? null : n.toString();
             // Some special cases here:
             case VALUE_EMBEDDED_OBJECT:
@@ -291,7 +291,9 @@ public class IonParser
     @Override
     public BigDecimal getDecimalValue() throws JacksonException {
         _verifyIsNumberToken();
-        return _getBigDecimalValue();
+        final BigDecimal v = _getBigDecimalValue();
+        // [dataformats-binary#940]: limit scale of exposed `BigDecimal`s
+        return (v == null) ? null : _validateBigDecimalScale(v);
     }
 
     // @since 2.17
@@ -464,7 +466,25 @@ public class IonParser
     }
 
     @Override
-    public Number getNumberValue() throws JacksonException {
+    public Number getNumberValue() throws JacksonException
+    {
+        final Number n = _getNumberValue();
+        // [dataformats-binary#940]: limit scale of exposed `BigDecimal`s
+        if (n instanceof BigDecimal bd) {
+            _validateBigDecimalScale(bd);
+        }
+        return n;
+    }
+
+    /**
+     * Accessor for number value without checking scale of {@link BigDecimal}s:
+     * for internal use where value itself is not exposed to caller, such as
+     * {@link #getString()}.
+     *
+     * @since 3.4
+     */
+    private Number _getNumberValue() throws JacksonException
+    {
         NumberType nt = getNumberType();
         if (nt != null) {
             switch (nt) {

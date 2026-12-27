@@ -292,7 +292,7 @@ public abstract class NonBlockingParserBase
         }
         if (t.isNumeric()) {
             // TODO: optimize?
-            return getNumberValue().toString();
+            return _getNumberValue().toString();
         }
         return _currToken.asString();
     }
@@ -307,7 +307,7 @@ public abstract class NonBlockingParserBase
             return _streamReadContext.currentName().toCharArray();
         case JsonTokenId.ID_NUMBER_INT:
         case JsonTokenId.ID_NUMBER_FLOAT:
-            return getNumberValue().toString().toCharArray();
+            return _getNumberValue().toString().toCharArray();
         case JsonTokenId.ID_NO_TOKEN:
         case JsonTokenId.ID_NOT_AVAILABLE:
             return null;
@@ -326,7 +326,7 @@ public abstract class NonBlockingParserBase
             return _streamReadContext.currentName().length();
         case JsonTokenId.ID_NUMBER_INT:
         case JsonTokenId.ID_NUMBER_FLOAT:
-            return getNumberValue().toString().length();
+            return _getNumberValue().toString().length();
         case JsonTokenId.ID_NO_TOKEN:
         case JsonTokenId.ID_NOT_AVAILABLE:
             return 0; // or throw exception?

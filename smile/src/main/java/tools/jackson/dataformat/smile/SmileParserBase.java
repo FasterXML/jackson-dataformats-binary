@@ -465,6 +465,23 @@ public abstract class SmileParserBase extends ParserMinimalBase
     @Override
     public final Number getNumberValue() throws JacksonException
     {
+        final Number n = _getNumberValue();
+        // [dataformats-binary#940]: limit scale of exposed `BigDecimal`s
+        if (n instanceof BigDecimal bd) {
+            _validateBigDecimalScale(bd);
+        }
+        return n;
+    }
+
+    /**
+     * Accessor for number value without checking scale of {@link BigDecimal}s:
+     * for internal use where value itself is not exposed to caller, such as
+     * {@link #getString()}.
+     *
+     * @since 3.4
+     */
+    protected final Number _getNumberValue() throws JacksonException
+    {
         if (_numTypesValid == NR_UNKNOWN) {
             _parseNumericValue(); // will also check event type
         }
@@ -608,7 +625,7 @@ public abstract class SmileParserBase extends ParserMinimalBase
                 convertNumberToBigDecimal();
             }
         }
-        return _numberBigDecimal;
+        return _validateBigDecimalScale(_numberBigDecimal);
     }
 
     /*

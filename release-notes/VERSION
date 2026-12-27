@@ -33,6 +33,8 @@ implementations)
 #922: (avro) `DeserializationProblemHandler.handleUnknownTypeId()` not called for
   Avro type ids with no matching class; type ids resolved twice per value
  (fix by @cowtowncoder, w/ Claude code)
+#940: Support `StreamReadConstraints.maxBigDecimalScale` for CBOR, Smile, Ion, Avro
+ (fix by @cowtowncoder, w/ Claude code)
 
 3.3.1 (13-Dec-2026)
 

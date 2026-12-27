@@ -213,7 +213,7 @@ public class JacksonAvroParserImpl extends AvroParserImpl
         }
         if (t != null) {
             if (t.isNumeric()) {
-                return getNumberValue().toString();
+                return _getNumberValue().toString();
             }
             return _currToken.asString();
         }

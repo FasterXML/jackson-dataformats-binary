@@ -290,7 +290,7 @@ public class ApacheAvroParserImpl extends AvroParserImpl
         if (_currToken != null) {
             // [dataformats-binary#845]: `_textValue` only set for String values
             if (_currToken.isNumeric()) {
-                return getNumberValue().toString();
+                return _getNumberValue().toString();
             }
             return _currToken.asString();
         }

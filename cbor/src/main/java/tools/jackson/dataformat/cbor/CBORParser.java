@@ -1773,7 +1773,7 @@ public class CBORParser extends ParserBase
             return _streamReadContext.currentName();
         }
         if (t.isNumeric()) {
-            return getNumberValue().toString();
+            return _getNumberValue().toString();
         }
         return _currToken.asString();
     }
@@ -1794,7 +1794,7 @@ public class CBORParser extends ParserBase
             }
             if ((_currToken == JsonToken.VALUE_NUMBER_INT)
                     || (_currToken == JsonToken.VALUE_NUMBER_FLOAT)) {
-                return getNumberValue().toString().toCharArray();
+                return _getNumberValue().toString().toCharArray();
             }
             return _currToken.asCharArray();
         }
@@ -1817,7 +1817,7 @@ public class CBORParser extends ParserBase
             }
             if ((_currToken == JsonToken.VALUE_NUMBER_INT)
                     || (_currToken == JsonToken.VALUE_NUMBER_FLOAT)) {
-                return getNumberValue().toString().length();
+                return _getNumberValue().toString().length();
             }
             final char[] ch = _currToken.asCharArray();
             if (ch != null) {
@@ -2063,6 +2063,23 @@ public class CBORParser extends ParserBase
 
     @Override
     public Number getNumberValue() throws JacksonException
+    {
+        final Number n = _getNumberValue();
+        // [dataformats-binary#940]: limit scale of exposed `BigDecimal`s
+        if (n instanceof BigDecimal bd) {
+            _validateBigDecimalScale(bd);
+        }
+        return n;
+    }
+
+    /**
+     * Accessor for number value without checking scale of {@link BigDecimal}s:
+     * for internal use where value itself is not exposed to caller, such as
+     * {@link #getString()}.
+     *
+     * @since 3.4
+     */
+    private Number _getNumberValue() throws JacksonException
     {
         if (_numTypesValid == NR_UNKNOWN) {
             _checkNumericValue(); // will also check event type

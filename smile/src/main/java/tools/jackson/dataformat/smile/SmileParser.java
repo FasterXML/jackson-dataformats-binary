@@ -1288,7 +1288,7 @@ _typeAsInt);
             return _streamReadContext.currentName();
         }
         if (t.isNumeric()) { // TODO: optimize?
-            return getNumberValue().toString();
+            return _getNumberValue().toString();
         }
         return _currToken.asString();
     }
@@ -1308,7 +1308,7 @@ _typeAsInt);
                 return _streamReadContext.currentName().toCharArray();
             }
             if (_currToken.isNumeric()) { // TODO: optimize?
-                return getNumberValue().toString().toCharArray();
+                return _getNumberValue().toString().toCharArray();
             }
             return _currToken.asCharArray();
         }
@@ -1332,7 +1332,7 @@ _typeAsInt);
             if ((_currToken == JsonToken.VALUE_NUMBER_INT)
                     || (_currToken == JsonToken.VALUE_NUMBER_FLOAT)) {
                 // TODO: optimize
-                return getNumberValue().toString().length();
+                return _getNumberValue().toString().length();
             }
             final char[] ch = _currToken.asCharArray();
             if (ch != null) {
