@@ -709,7 +709,17 @@ public class GeneratorSimpleTest extends CBORTestBase
         map.put("a", 1);
         map.put("b", 2);
         byte[] b = MAPPER.writeValueAsBytes(map);
-        _verifyBytes(b, EXP);
+        // but databind (3.4+) passes Map size, so definite-length Object
+        // (see [databind#3679])
+        _verifyBytes(b, new byte[] {
+                (byte) (CBORConstants.PREFIX_TYPE_OBJECT + 2),
+                (byte) (CBORConstants.PREFIX_TYPE_TEXT + 1),
+                (byte) 'a',
+                (byte) (CBORConstants.PREFIX_TYPE_INT_POS + 1),
+                (byte) (CBORConstants.PREFIX_TYPE_TEXT + 1),
+                (byte) 'b',
+                (byte) (CBORConstants.PREFIX_TYPE_INT_POS + 2)
+        });
     }
 
     @Test
