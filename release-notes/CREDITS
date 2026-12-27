@@ -67,6 +67,9 @@ PJ Fanning (@pjfanning)
  (3.1.9)
 * Fixed #869: (smile) Wrong cached property name returned for names containing 0xFF bytes
  (3.1.9)
+* Reported #358, leading to #939: (ion) Support `StreamReadConstraints.maxStringLength`
+  and `maxNameLength` in Ion parser
+ (3.1.11)
 
 DongNyoung Lee (@Dongnyoung)
 
@@ -95,3 +98,9 @@ Dhanraj E (@Dhanu-dynamic)
 * Contributed #912: (cbor) Do not read 32-bit lengths of 2^31 or more as
   indefinite length
  (3.1.9)
+
+@namespaceMarcello
+
+* Contributed #939: (ion) Support `StreamReadConstraints.maxStringLength` and
+  `maxNameLength` in Ion parser (partial fix for #358)
+ (3.1.11)
