@@ -486,6 +486,9 @@ PJ Fanning (@pjfanning)
  (2.21.7)
 * Fixed #816: (avro) `UnionReader.nextToken()` does not validate union index
  (2.21.8)
+* Reported #358, leading to #939: (ion) Support `StreamReadConstraints.maxStringLength`
+  and `maxNameLength` in Ion parser
+ (2.21.11)
 
 Dhanraj E (@Dhanu-dynamic)
 
@@ -509,13 +512,19 @@ Dhanraj E (@Dhanu-dynamic)
   indefinite length
  (2.21.9)
 
+@namespaceMarcello
+
+* Contributed #939: (ion) Support `StreamReadConstraints.maxStringLength` and
+  `maxNameLength` in Ion parser (partial fix for #358)
+ (2.21.11)
+
 Will Soto (@willsoto)
 
 * Reported #339: (avro) Invalid Avro file produced using `SequenceWriter`
- (2.21.9)
+ (2.21.11)
 
 dev_Hakaze (@arimu1)
 
 * Contributed fix for #339: (avro) `AVRO_FILE_OUTPUT` with `SequenceWriter`
   wrote a new container per root value
- (2.21.9)
+ (2.21.11)

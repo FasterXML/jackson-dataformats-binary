@@ -14,11 +14,23 @@ Active maintainers:
 === Releases ===
 ------------------------------------------------------------------------
 
-2.21.9 (not yet released)
+2.21.11 (not yet released)
 
 #339: (avro) `SequenceWriter` with `AVRO_FILE_OUTPUT` wrote a new container per
   root value, so the second record failed with "Invalid sync"
  (contributed by @arimu1)
+#939: (ion) Support `StreamReadConstraints.maxStringLength` and `maxNameLength`
+  in Ion parser
+  (partial fix for #358)
+ (reported by @pjfanning)
+ (contributed by @namespaceMarcello, w/ Claude code)
+
+2.21.10 (12-Dec-2026)
+
+No changes since 2.21.9
+
+2.21.9 (24-Nov-2026)
+
 #881: (protobuf) Known field after a skipped unknown field gets wrong wire type,
   state or token location
  (fix by @cowtowncoder, w/ Claude code)
@@ -49,6 +61,10 @@ Active maintainers:
   also allow skipping values with such 32-bit lengths (outside stringref namespaces),
   reject invalid Tag values 2^32-1 and 2^64-1 (were read as -1, "no tag")
  (contributed by @Dhanu-dynamic)
+#915: (avro) `AvroParser.skipChildren()` iterates over all elements of an Array
+  with zero-length elements (`null`, zero-length `fixed`), whose item count is not
+  bounded by input length
+ (fix by @cowtowncoder, w/ Claude code)
 
 2.21.8 (17-Oct-2026)
 
@@ -252,6 +268,10 @@ No changes since 2.19.1
  (contributed by Manuel S)
 #571: Unable to deserialize a pojo with IonStruct
  (reported, fix contributed by Josh C)
+
+2.18.13 (12-Dec-2026)
+
+No changes since 2.18.12
 
 2.18.12 (17-Oct-2026)
 
