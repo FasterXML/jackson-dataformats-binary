@@ -897,7 +897,7 @@ public class CBORParser extends ParserMinimalBase
             _tagValues.add(_decodeTag(lowBits));
             if (_inputPtr >= _inputEnd) {
                 if (!loadMore()) {
-                    return _eofAsNextToken();
+                    _reportInvalidEOF(" after CBOR tag: expected tag content", null);
                 }
             }
             ch = _inputBuffer[_inputPtr++] & 0xFF;
