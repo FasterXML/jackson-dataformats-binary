@@ -590,9 +590,8 @@ public class CBORParser extends ParserBase
         while (type == 6) {
             _tagValues.add(_decodeTag(lowBits));
             if (_inputPtr >= _inputEnd) {
-                if (!loadMore()) {
-                    return _eofAsNextToken();
-                }
+                // A tag must be followed by a data item, even at the root.
+                loadMoreGuaranteed();
             }
             ch = _inputBuffer[_inputPtr++] & 0xFF;
             type = (ch >> 5);
