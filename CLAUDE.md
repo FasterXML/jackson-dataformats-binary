@@ -13,28 +13,32 @@ and has different package names (`tools.jackson.*`) and conventions.
 
 ## Branches: read this before creating any branch or PR
 
-Active branches, newest-first, with the version each carries:
+Active branches:
 
-| Branch | Version | Role |
-|---|---|---|
-| `2.21` | `2.21.6-SNAPSHOT` | Oldest maintained patch line; most bug fixes start here |
-| `2.22` | `2.22.2-SNAPSHOT` | Current patch line |
-| `2.x`  | `2.23.0-SNAPSHOT` | Next minor; new features and API additions go here |
-| `3.1`  | `3.1.5-SNAPSHOT`  | Where `2.x` lands on the Jackson 3 side |
-| `3.x`  | `3.3.0-SNAPSHOT`  | Jackson 3 development tip |
+| Branch | Role |
+|---|---|
+| `2.21` | Oldest maintained patch line; most bug fixes start here |
+| `2.22` | Older patch line |
+| `2.23` | Current patch line |
+| `2.x`  | Next minor; new features and API additions go here |
+| `3.1`  | Where `2.x` lands on the Jackson 3 side |
+| `3.3`  | Current Jackson 3 patch line |
+| `3.x`  | Jackson 3 development tip |
 
-Versions move with every release. Read them off `origin`, not a local ref, which may be
+For the version a branch carries, read it off `origin`, not a local ref, which may be
 stale: `git show origin/<branch>:pom.xml | head -12`.
 
-**Do not target `master`.** Despite `origin/HEAD` pointing at it, `master` is abandoned:
-it was last touched in April 2025 and still carries `3.0.0-rc3-SNAPSHOT`.
+**`3.2` is closed**: no more releases. Merges still pass through it on the way to `3.3`, but
+don't target it, and don't add entries under a `3.2.x` section of the release notes.
+
+There is no `master` branch any more.
 
 ### Merge-forward model
 
 Changes flow forward and are never cherry-picked backward:
 
 ```
-2.21  →  2.22  →  2.x  →  3.1  →  3.2  →  3.x
+2.21  →  2.22  →  2.23  →  2.x  →  3.1  →  3.2  →  3.3  →  3.x
 ```
 
 Note that `2.x` merges into `3.1`, not directly into `3.x`; the 3-line then merges
