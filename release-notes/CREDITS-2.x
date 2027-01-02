@@ -544,3 +544,8 @@ Dhanraj E (@Dhanu-dynamic)
 * Contributed #939: (ion) Support `StreamReadConstraints.maxStringLength` and
   `maxNameLength` in Ion parser (partial fix for #358)
  (2.21.11)
+
+Samuel D'souza (@samsaturn007-git)
+
+* Contributed #949: (protobuf) `BigInteger` values beyond 64 bits are silently truncated
+ (2.24.0)

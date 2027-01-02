@@ -181,6 +181,8 @@ No changes since 3.2.0
   (partial fix for #358)
  (reported by @pjfanning)
  (contributed by @namespaceMarcello, w/ Claude code)
+#949: (protobuf) `BigInteger` values beyond 64 bits are silently truncated
+ (contributed by @samsaturn007-git, w/ Claude code)
 
 3.1.10 (13-Dec-2026)
 
