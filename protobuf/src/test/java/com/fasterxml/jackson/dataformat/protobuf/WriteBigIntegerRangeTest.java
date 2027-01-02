@@ -16,11 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // `BigInteger` values that do not fit in the field used to be silently truncated
 public class WriteBigIntegerRangeTest extends ProtobufTestBase
 {
-    public static class Signed {
+    public static class BigIntegerBean {
         public BigInteger value;
 
-        protected Signed() { }
-        public Signed(BigInteger v) { value = v; }
+        protected BigIntegerBean() { }
+        public BigIntegerBean(BigInteger v) { value = v; }
     }
 
     private final ObjectMapper MAPPER = newObjectMapper();
@@ -30,8 +30,8 @@ public class WriteBigIntegerRangeTest extends ProtobufTestBase
     {
         ProtobufSchema schema = schema("sint64");
         for (long v : new long[] { Long.MIN_VALUE, -1L, 0L, Long.MAX_VALUE }) {
-            byte[] bytes = MAPPER.writer(schema).writeValueAsBytes(new Signed(BigInteger.valueOf(v)));
-            Signed result = MAPPER.readerFor(Signed.class).with(schema).readValue(bytes);
+            byte[] bytes = MAPPER.writer(schema).writeValueAsBytes(new BigIntegerBean(BigInteger.valueOf(v)));
+            BigIntegerBean result = MAPPER.readerFor(BigIntegerBean.class).with(schema).readValue(bytes);
             assertEquals(BigInteger.valueOf(v), result.value);
         }
     }
@@ -41,7 +41,7 @@ public class WriteBigIntegerRangeTest extends ProtobufTestBase
     {
         ProtobufSchema schema = schema("uint64");
         BigInteger max = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE);
-        assertTrue(MAPPER.writer(schema).writeValueAsBytes(new Signed(max)).length > 0);
+        assertTrue(MAPPER.writer(schema).writeValueAsBytes(new BigIntegerBean(max)).length > 0);
     }
 
     @Test
@@ -58,13 +58,13 @@ public class WriteBigIntegerRangeTest extends ProtobufTestBase
     {
         ProtobufSchema schema = schema(type);
         Exception e = assertThrows(Exception.class,
-                () -> MAPPER.writer(schema).writeValueAsBytes(new Signed(value)));
-        assertTrue(e.getMessage().contains("out of range"), e.getMessage());
+                () -> MAPPER.writer(schema).writeValueAsBytes(new BigIntegerBean(value)));
+        verifyException(e, "out of range");
     }
 
     private ProtobufSchema schema(String type) throws Exception
     {
         return ProtobufSchemaLoader.std.parse(
-                "message Signed { optional " + type + " value = 1; }");
+                "message BigIntegerBean { optional " + type + " value = 1; }");
     }
 }
