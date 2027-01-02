@@ -1263,7 +1263,18 @@ public class ProtobufGenerator extends GeneratorBase
         if (_currField == UNKNOWN_FIELD) {
             return;
         }
-        // !!! TODO: better scheme to detect overflow or something
+        // Fields hold at most 64 bits: do not silently drop the higher ones
+        if (v.bitLength() > 63) {
+            // Same as for `map` keys, values above the signed range are allowed for
+            // types that may be declared unsigned
+            final boolean unsigned = (_currField != null)
+                    && (_currField.type == FieldType.VINT64_STD
+                        || _currField.type == FieldType.FIXINT64);
+            if (!unsigned || (v.signum() < 0) || (v.bitLength() > 64)) {
+                _reportError("BigInteger value ("+v+") out of range for field"
+                        +((_currField == null) ? "" : " '"+_currField.name+"' (type "+_currField.type+")"));
+            }
+        }
         writeNumber(v.longValue());
     }
 
