@@ -24,15 +24,16 @@ feature enums described below.
 
 ## Branches: read this before creating any branch or PR
 
-Active branches, newest-first, with the version each carries:
+Active branches:
 
 | Branch | Role |
 |---|---|
 | `2.21` | Oldest maintained 2.x patch line; most bug fixes start here |
-| `2.22` | Current 2.x patch line |
+| `2.22` | Older 2.x patch line |
+| `2.23` | Current 2.x patch line |
 | `2.x`  | Next 2.x minor; new 2.x features and API additions |
 | `3.1`  | Oldest maintained 3.x patch line; where `2.x` lands on the Jackson 3 side |
-| `3.2`  | Current 3.x patch line |
+| `3.3`  | Current 3.x patch line |
 | `3.x`  | Jackson 3 development tip; new features and API additions |
 
 For the version a branch carries, read it off `origin`, not a local ref, which may be
@@ -41,15 +42,17 @@ stale: `git show origin/<branch>:pom.xml | head -12`.
 Two branches look active but are not:
 
 - **`3.0`** is closed. `2.x` merges into `3.1` now, not `3.0`.
-- **`master`** is abandoned despite `origin/HEAD` pointing at it: last touched April 2025,
-  still carrying `3.0.0-rc3-SNAPSHOT`. **Never target it.**
+- **`3.2`** is closed: no more releases. Merges still pass through it on the way to `3.3`,
+  but don't target it, and don't add entries under a `3.2.x` section of the release notes.
+
+There is no `master` branch any more.
 
 ### Merge-forward model
 
 Changes flow forward and are never cherry-picked backward:
 
 ```
-2.21  →  2.22  →  2.x  →  3.1  →  3.2  →  3.x
+2.21  →  2.22  →  2.23  →  2.x  →  3.1  →  3.2  →  3.3  →  3.x
 ```
 
 Note that `2.x` merges into `3.1`, the oldest maintained 3.x branch, not directly into `3.x`.
