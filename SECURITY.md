@@ -16,6 +16,6 @@ The main [jackson/Security and quality](https://github.com/FasterXML/jackson/sec
 
 To verify that any given Jackson artifact has been signed with a valid key, have a look at `KEYS` file of the main Jackson repo:
 
-https://github.com/FasterXML/jackson/blob/master/KEYS
+https://github.com/FasterXML/jackson/blob/main/KEYS
 
 which lists all known valid keys in use.
