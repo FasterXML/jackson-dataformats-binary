@@ -29,7 +29,6 @@ Active branches:
 | Branch | Role |
 |---|---|
 | `2.21` | Oldest maintained 2.x patch line; most bug fixes start here |
-| `2.22` | Older 2.x patch line |
 | `2.23` | Current 2.x patch line |
 | `2.x`  | Next 2.x minor; new 2.x features and API additions |
 | `3.1`  | Oldest maintained 3.x patch line; where `2.x` lands on the Jackson 3 side |
@@ -39,11 +38,12 @@ Active branches:
 For the version a branch carries, read it off `origin`, not a local ref, which may be
 stale: `git show origin/<branch>:pom.xml | head -12`.
 
-Two branches look active but are not:
+Some branches look active but are not:
 
 - **`3.0`** is closed. `2.x` merges into `3.1` now, not `3.0`.
-- **`3.2`** is closed: no more releases. Merges still pass through it on the way to `3.3`,
-  but don't target it, and don't add entries under a `3.2.x` section of the release notes.
+- **`2.22`** and **`3.2`** are closed: no more releases. Merges still pass through them (on
+  the way to `2.23` and `3.3`), but don't target them, and don't add entries under a
+  `2.22.x` or `3.2.x` section of the release notes.
 
 There is no `master` branch any more.
 
