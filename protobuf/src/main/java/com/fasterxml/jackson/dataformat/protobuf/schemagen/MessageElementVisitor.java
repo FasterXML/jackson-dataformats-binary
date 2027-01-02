@@ -74,6 +74,11 @@ public class MessageElementVisitor extends JsonObjectFormatVisitor.Base
             if (ProtobufSchemaHelper.isBinaryType(type)) {
                 fBuilder.label(label);
                 fBuilder.type(ScalarType.BYTES);
+            } else if (type.hasRawClass(char[].class) && !_provider
+                    .isEnabled(SerializationFeature.WRITE_CHAR_ARRAYS_AS_JSON_ARRAYS)) {
+                // written as a single String, not as one element per char
+                fBuilder.label(label);
+                fBuilder.type(ScalarType.STRING);
             } else {
                 fBuilder.label(Label.REPEATED);
                 fBuilder.type(getDataType(type.getContentType()));

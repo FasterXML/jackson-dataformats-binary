@@ -16,6 +16,7 @@ Active maintainers:
 
 2.24.0 (not yet released)
 
+#951: (protobuf) Generated schema for `char[]` does not match how it is written
 #908: (avro) `AvroSchemaHelper.getFullName()` probes for nested classes with different
   ClassLoader than databind uses to load them
   (NOTE: `AvroSchemaHelper.getFullName()` and `AvroSchemaHelper.getTypeId(Schema)`
