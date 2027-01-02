@@ -1,6 +1,7 @@
 package com.fasterxml.jackson.dataformat.protobuf;
 
 import java.io.ByteArrayOutputStream;
+import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.List;
 
@@ -16,6 +17,8 @@ import com.fasterxml.jackson.dataformat.protobuf.schema.ProtobufSchemaLoader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class WriteSimpleTest extends ProtobufTestBase
 {
@@ -60,6 +63,13 @@ public class WriteSimpleTest extends ProtobufTestBase
             IdPoints other = (IdPoints) o;
             return (other.id == id) && points.equals(other.points);
         }
+    }
+
+    static class BigIntegerBean {
+        public BigInteger value;
+
+        protected BigIntegerBean() { }
+        public BigIntegerBean(BigInteger v) { value = v; }
     }
 
     private final ObjectMapper MAPPER = new ObjectMapper(new ProtobufFactory());
@@ -289,5 +299,50 @@ public class WriteSimpleTest extends ProtobufTestBase
         assertEquals(0x18, bytes[9]); // vint value, 0x18 remains as is
         assertEquals(0x10, bytes[10]); // wire type 0 (vint), tag id 2
         assertEquals(0x1E, bytes[11]); // zig-zagged vint value, 0xF becomes 0x1E
+    }
+
+    // [dataformats-binary#949]: `BigInteger` values that do not fit in the field
+    // used to be silently truncated
+    @Test
+    public void testWriteBigIntegerLongRange() throws Exception
+    {
+        ProtobufSchema schema = _bigIntegerSchema("sint64");
+        for (long v : new long[] { Long.MIN_VALUE, -1L, 0L, Long.MAX_VALUE }) {
+            byte[] bytes = MAPPER.writer(schema).writeValueAsBytes(new BigIntegerBean(BigInteger.valueOf(v)));
+            BigIntegerBean result = MAPPER.readerFor(BigIntegerBean.class).with(schema).readValue(bytes);
+            assertEquals(BigInteger.valueOf(v), result.value);
+        }
+    }
+
+    @Test
+    public void testWriteBigIntegerUnsignedRange() throws Exception
+    {
+        ProtobufSchema schema = _bigIntegerSchema("uint64");
+        BigInteger max = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE);
+        assertTrue(MAPPER.writer(schema).writeValueAsBytes(new BigIntegerBean(max)).length > 0);
+    }
+
+    @Test
+    public void testWriteBigIntegerOutOfRange() throws Exception
+    {
+        BigInteger twoTo63 = BigInteger.ONE.shiftLeft(63);
+        _verifyBigIntegerFails("int64", BigInteger.ONE.shiftLeft(64));
+        _verifyBigIntegerFails("uint64", BigInteger.ONE.shiftLeft(64));
+        _verifyBigIntegerFails("int64", twoTo63.negate().subtract(BigInteger.ONE));
+        _verifyBigIntegerFails("sint64", twoTo63);
+    }
+
+    private void _verifyBigIntegerFails(String type, BigInteger value) throws Exception
+    {
+        ProtobufSchema schema = _bigIntegerSchema(type);
+        Exception e = assertThrows(Exception.class,
+                () -> MAPPER.writer(schema).writeValueAsBytes(new BigIntegerBean(value)));
+        verifyException(e, "out of range");
+    }
+
+    private ProtobufSchema _bigIntegerSchema(String type) throws Exception
+    {
+        return ProtobufSchemaLoader.std.parse(
+                "message BigIntegerBean { optional " + type + " value = 1; }");
     }
 }
