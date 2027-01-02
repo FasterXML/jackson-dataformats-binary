@@ -1,5 +1,6 @@
 package com.fasterxml.jackson.dataformat.avro.schema;
 
+import java.nio.ByteBuffer;
 import java.time.temporal.Temporal;
 
 import org.apache.avro.Schema;
@@ -203,6 +204,11 @@ public class VisitorFormatWrapperImpl
                 _builder = () -> AvroSchemaHelper.typedSchema(Schema.Type.BYTES, convertedType);
                 return null;
             }
+        }
+        // `ByteBuffer` is also written as binary, not as an array of numbers
+        if (convertedType.isTypeOrSubTypeOf(ByteBuffer.class)) {
+            _builder = () -> AvroSchemaHelper.typedSchema(Schema.Type.BYTES, convertedType);
+            return null;
         }
         ArrayVisitor v = new ArrayVisitor(_provider, convertedType, this);
         _builder = v;
