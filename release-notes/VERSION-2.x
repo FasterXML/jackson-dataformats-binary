@@ -16,7 +16,6 @@ Active maintainers:
 
 2.24.0 (not yet released)
 
-#949: (protobuf) `BigInteger` values beyond 64 bits are silently truncated
 #908: (avro) `AvroSchemaHelper.getFullName()` probes for nested classes with different
   ClassLoader than databind uses to load them
   (NOTE: `AvroSchemaHelper.getFullName()` and `AvroSchemaHelper.getTypeId(Schema)`
@@ -37,6 +36,8 @@ Active maintainers:
   Use `AvroSubTypeValidator.forTrustedSchemas()` for earlier behavior)
  (reported by @secondseccve)
  (fix by @cowtowncoder, w/ Claude code)
+#949: (protobuf) `BigInteger` values beyond 64 bits are silently truncated
+ (contributed by @samsaturn007-git, w/ Claude code)
 
 2.23.2 (not yet released)
 
