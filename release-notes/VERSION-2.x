@@ -16,6 +16,7 @@ Active maintainers:
 
 2.24.0 (not yet released)
 
+#950: (avro) Generated schema for `ByteBuffer` cannot be used to write it
 #908: (avro) `AvroSchemaHelper.getFullName()` probes for nested classes with different
   ClassLoader than databind uses to load them
   (NOTE: `AvroSchemaHelper.getFullName()` and `AvroSchemaHelper.getTypeId(Schema)`
