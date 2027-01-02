@@ -36,6 +36,8 @@ Active maintainers:
   Use `AvroSubTypeValidator.forTrustedSchemas()` for earlier behavior)
  (reported by @secondseccve)
  (fix by @cowtowncoder, w/ Claude code)
+#949: (protobuf) `BigInteger` values beyond 64 bits are silently truncated
+ (contributed by @samsaturn007-git, w/ Claude code)
 
 2.23.2 (not yet released)
 
