@@ -1235,10 +1235,20 @@ public class ProtobufGenerator extends GeneratorBase
         if (v == null) {
             return writeNull();
         }
+        _verifyValueWrite();
         if (_currField == UNKNOWN_FIELD) {
             return this;
         }
-        // !!! TODO: better scheme to detect overflow or something
+        // Fields hold at most 64 bits: do not silently drop the higher ones.
+        // Same as for `map` keys, values above the signed range are allowed for
+        // types that may be declared unsigned
+        final boolean allowUnsigned = (v.signum() > 0)
+                && (_currField.type == FieldType.VINT64_STD
+                    || _currField.type == FieldType.FIXINT64);
+        if (v.bitLength() > (allowUnsigned ? 64 : 63)) {
+            _reportErrorF("BigInteger value (%s) out of range for field '%s' (type %s)",
+                    v, _currField.name, _currField.type);
+        }
         writeNumber(v.longValue());
         return this;
     }
